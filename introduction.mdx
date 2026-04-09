@@ -1,0 +1,52 @@
+---
+title: "Introduction"
+description: "Add real-time audio and video conferencing to your web application with Bistri Conference JS."
+---
+
+Bistri Conference JS is a JavaScript library that makes it easy to build real-time audio and video communication features. Built on top of WebRTC and the Bistri Signaling Server, it handles the complexity of peer-to-peer connections, stream negotiation, and session management so you can focus on your application.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get your first audio/video call working in minutes
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/initialization">
+    Explore the full method and event reference
+  </Card>
+  <Card title="Guides" icon="book" href="/guides/audio-video-calls">
+    Step-by-step guides for common use cases
+  </Card>
+  <Card title="Browser Support" icon="globe" href="/browser-support">
+    See which browsers and versions are supported
+  </Card>
+</CardGroup>
+
+## What you can build
+
+Bistri Conference JS provides all the building blocks for real-time communication:
+
+- **Audio and video calls** — One-to-one and multi-party conference calls with full media control
+- **Screen sharing** — Share your screen or a specific application window
+- **Data channels** — Low-latency peer-to-peer messaging between participants
+- **File transfer** — Send files directly between participants without a server
+- **Audio monitoring** — Real-time audio level detection for speaker indicators
+- **Connection statistics** — Live WebRTC stats for quality monitoring and diagnostics
+
+## How it works
+
+The library communicates with the **Bistri Signaling Server** to coordinate connections between participants. Once a session is established, media and data flows directly between browsers over WebRTC — the signaling server is only used for initial handshaking.
+
+```
+Your App  ──►  Bistri Signaling Server  ◄──  Remote Peer
+     │                                            │
+     └──────────────  WebRTC P2P  ────────────────┘
+```
+
+## Getting your credentials
+
+To use the library, you need an **Application ID** and **Application Key** from the Bistri developer portal.
+
+<Note>
+  Get your application credentials at [api.developers.bistri.com](https://api.developers.bistri.com/admin/applications). We strongly recommend setting a referrer filter on your application to prevent unauthorized use of your keys.
+</Note>
+
+Once you have your credentials, you're ready to [get started](/quickstart).

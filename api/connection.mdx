@@ -1,0 +1,157 @@
+---
+title: "Connection"
+description: "Connect and disconnect from the Bistri Signaling Server"
+---
+
+<Note>
+  Connection lifecycle events are delivered through the signaling event bus. Use `bc.signaling.bind(event, handler)` to subscribe and `bc.signaling.unbind(ref)` to unsubscribe.
+
+  ```js
+  // Subscribe
+  const ref = bc.signaling.bind("connected", data => {
+    console.log("Session ID:", data.id);
+  });
+
+  // Unsubscribe by reference
+  bc.signaling.unbind(ref);
+
+  // Unsubscribe all handlers for an event
+  bc.signaling.unbind("connected");
+  ```
+</Note>
+
+---
+
+## bc.connect()
+
+Connect the local client to the Bistri Signaling Server. No arguments are required.
+
+```js
+bc.connect();
+```
+
+Call `bc.init()` before invoking `bc.connect()`. On success, the `connected` event fires with the session payload. On failure, the `error` event fires instead.
+
+---
+
+## bc.disconnect()
+
+Disconnect the local client from the Bistri Signaling Server. No arguments are required.
+
+```js
+bc.disconnect();
+```
+
+When the session is closed, the `disconnected` event fires.
+
+---
+
+## bc.isConnected()
+
+Check whether the client is currently connected to the signaling server.
+
+```js
+console.log(bc.isConnected());
+
+// true
+```
+
+### Returns
+
+<ResponseField name="result" type="boolean">
+  `true` if the client has an active signaling connection, `false` otherwise.
+</ResponseField>
+
+---
+
+## Connection events
+
+The following events fire on `bc.signaling` during the connection lifecycle. Bind to them with `bc.signaling.bind()`.
+
+### connected
+
+Fires when the client has successfully connected to the signaling server. Related to `bc.connect()`.
+
+```js
+bc.signaling.bind("connected", session => {
+  console.log("Connected. Session ID:", session.id);
+});
+```
+
+**Payload fields:**
+
+<ResponseField name="id" type="string">
+  The session ID assigned to the local client for this connection, for example `"rfpWEk"`.
+</ResponseField>
+
+---
+
+### disconnected
+
+Fires when the client has gracefully disconnected from the signaling server. Related to `bc.disconnect()`.
+
+```js
+bc.signaling.bind("disconnected", () => {
+  console.log("Disconnected from signaling server.");
+});
+```
+
+No payload is delivered with this event.
+
+---
+
+### connectionResumed
+
+Fires when the client has reconnected after an unexpected disconnection. Requires `autoReconnect: true` in `bc.init()`.
+
+```js
+bc.signaling.bind("connectionResumed", () => {
+  console.log("Connection resumed.");
+});
+```
+
+No payload is delivered with this event.
+
+---
+
+### connectionError
+
+Fires when the connection to the signaling server is lost unexpectedly.
+
+```js
+bc.signaling.bind("connectionError", error => {
+  console.error("Connection lost:", error.code, error.reason);
+});
+```
+
+**Payload fields:**
+
+<ResponseField name="code" type="string">
+  An error code identifying the type of connection failure.
+</ResponseField>
+
+<ResponseField name="reason" type="string">
+  A human-readable description of why the connection was lost.
+</ResponseField>
+
+---
+
+### error
+
+Fires when a global error occurs on the signaling layer.
+
+```js
+bc.signaling.bind("error", error => {
+  console.error("Signaling error:", error.code, error.text);
+});
+```
+
+**Payload fields:**
+
+<ResponseField name="code" type="string">
+  An error code identifying the error type.
+</ResponseField>
+
+<ResponseField name="text" type="string">
+  A human-readable description of the error.
+</ResponseField>

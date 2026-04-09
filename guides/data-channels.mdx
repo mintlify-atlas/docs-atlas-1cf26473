@@ -1,0 +1,207 @@
+---
+title: "Data Channels"
+description: "Create peer-to-peer data channels for real-time messaging"
+---
+
+## What data channels are
+
+Data channels are direct peer-to-peer connections for sending arbitrary data between participants — text messages, game state, cursor positions, or any serializable payload. They operate independently of audio/video streams and do not pass through Bistri servers after the initial connection handshake.
+
+Use data channels when you need low-latency, bidirectional messaging between two participants. For broadcasting a lightweight signal to a participant without setting up a full data channel, see [custom signals](#custom-signals).
+
+## Opening a data channel
+
+Call `bc.openDataChannel()` with the remote user's ID, a label that identifies the channel's purpose, and the room name.
+
+```js
+bc.openDataChannel("user-1", "chat", "myConferenceRoom");
+```
+
+The label (e.g. `"chat"`) distinguishes this channel from others you might open with the same peer. If the caller has not yet joined the room, they are added automatically and `joinedRoom` fires before the channel is created.
+
+## Handling the channel — caller side
+
+When the channel is ready on your end, `dataChannelCreated` fires with a `DataChannel` object and the remote peer's ID.
+
+```js
+bc.channels.bind("dataChannelCreated", (channel, pid) => {
+  console.log(channel);
+  // {
+  //   "label": "chat",
+  //   "send": function(message) { ... },
+  //   "close": function() { ... },
+  //   "onOpen": undefined,
+  //   "onMessage": undefined,
+  //   "onClose": undefined
+  // }
+
+  channel.onOpen = () => {
+    console.log("Channel open, ready to send");
+  };
+
+  channel.onMessage = message => {
+    console.log("Message from", pid, ":", message);
+  };
+
+  channel.onClose = () => {
+    console.log("Channel closed");
+  };
+});
+```
+
+## Handling the channel — callee side
+
+On the receiving end, `dataChannelRequested` fires with the same `DataChannel` object shape.
+
+```js
+bc.channels.bind("dataChannelRequested", (channel, pid) => {
+  channel.onMessage = message => {
+    console.log("Message from", pid, ":", message);
+  };
+
+  channel.onClose = () => {
+    console.log("Channel with", pid, "closed");
+  };
+});
+```
+
+<Note>
+  Both `dataChannelCreated` and `dataChannelRequested` receive the same `DataChannel` object shape. The difference is only which side of the connection triggered the event.
+</Note>
+
+## Sending and receiving messages
+
+Send a message through the channel using `channel.send()`. The channel must be open before sending.
+
+```js
+channel.send("Hello!");
+channel.send(JSON.stringify({ type: "cursor", x: 120, y: 80 }));
+```
+
+Receive messages by setting `channel.onMessage`.
+
+```js
+channel.onMessage = message => {
+  const data = JSON.parse(message);
+  console.log(data);
+};
+```
+
+## Closing a channel
+
+```js
+channel.close();
+```
+
+`channel.onClose` fires on both sides when the channel is closed.
+
+## Getting all active channels
+
+Returns an object mapping remote user IDs to their `DataChannel` for a given room.
+
+```js
+console.log(bc.getDataChannels("myConferenceRoom"));
+// { "St9d9JU7": DataChannel, ... }
+```
+
+## Custom signals
+
+For lightweight one-off signals that do not require a persistent channel, use `bc.sendCustomSignal()`. This sends a payload through the signaling server rather than a peer connection.
+
+```js
+bc.sendCustomSignal("user-1", "myConferenceRoom", { action: "wizz" });
+```
+
+The recipient receives a `customSignal` event.
+
+```js
+bc.signaling.bind("customSignal", data => {
+  console.log(data);
+});
+```
+
+<Tip>
+  Custom signals are lighter than data channels and suitable for infrequent, small messages like notifications or presence hints. For high-frequency or large data, use a data channel.
+</Tip>
+
+## Handling connection failures
+
+If a data channel connection fails to establish, `callFailed` fires on both sides.
+
+```js
+bc.signaling.bind("callFailed", (room, pid, message, trace, client) => {
+  console.error(`Data channel to ${pid} in ${room} failed: ${message}`);
+});
+```
+
+## Complete chat example
+
+```js
+bc.init({
+  appId: "e3bvcx908",
+  appKey: "edhh64ksMpnaCcX8r29uOjH9v35",
+  userName: "John Doe"
+});
+
+bc.connect();
+
+let chatChannel;
+
+// --- Caller: open a data channel after connecting ---
+bc.signaling.bind("connected", () => {
+  bc.openDataChannel("user-1", "chat", "myConferenceRoom");
+});
+
+bc.channels.bind("dataChannelCreated", (channel, pid) => {
+  chatChannel = channel;
+
+  channel.onOpen = () => {
+    console.log("Chat channel open");
+    channel.send(JSON.stringify({ type: "greeting", text: "Hello!" }));
+  };
+
+  channel.onMessage = message => {
+    const data = JSON.parse(message);
+    appendMessage(pid, data.text);
+  };
+
+  channel.onClose = () => {
+    console.log("Chat channel closed");
+    chatChannel = null;
+  };
+});
+
+// --- Callee: accept the incoming channel ---
+bc.channels.bind("dataChannelRequested", (channel, pid) => {
+  chatChannel = channel;
+
+  channel.onMessage = message => {
+    const data = JSON.parse(message);
+    appendMessage(pid, data.text);
+  };
+
+  channel.onClose = () => {
+    chatChannel = null;
+  };
+});
+
+// --- Sending a message from a form ---
+document.getElementById("send-btn").addEventListener("click", () => {
+  const input = document.getElementById("message-input");
+  if (chatChannel && input.value) {
+    chatChannel.send(JSON.stringify({ type: "message", text: input.value }));
+    input.value = "";
+  }
+});
+
+function appendMessage(from, text) {
+  const el = document.createElement("p");
+  el.textContent = `${from}: ${text}`;
+  document.getElementById("chat-log").appendChild(el);
+}
+
+// --- Error handling ---
+bc.signaling.bind("callFailed", (room, pid, message) => {
+  console.error(`Connection to ${pid} failed: ${message}`);
+});
+```

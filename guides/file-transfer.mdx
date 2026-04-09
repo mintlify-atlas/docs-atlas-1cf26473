@@ -1,0 +1,219 @@
+---
+title: "File Transfer"
+description: "Transfer files peer-to-peer between participants"
+---
+
+## How file transfer works
+
+File transfers in Bistri Conference are peer-to-peer, sent directly between participants over a data channel. The recipient must accept the transfer before data begins flowing. Both sides receive progress events throughout the transfer.
+
+## Sending a file
+
+Call `bc.sendFile()` with the remote user's ID, the room name, and the file path.
+
+```js
+bc.sendFile("user-1", "myConferenceRoom", "file://...");
+```
+
+If the sender has not yet joined the room, they are added automatically and `joinedRoom` fires before the transfer begins.
+
+## Transfer event flow
+
+### Sender side
+
+When the transfer is initiated, `fileTransferWaiting` fires on the sender with file metadata.
+
+```js
+bc.files.bind("fileTransferWaiting", (channel, pid, file) => {
+  console.log(file);
+  // {
+  //   "id": "iu798d4n",
+  //   "name": "my_file.pdf",
+  //   "size": "55.05 KB"
+  // }
+
+  console.log("Waiting for", pid, "to accept the transfer of", file.name);
+});
+```
+
+### Recipient side
+
+The recipient receives `newFileTransfer` with the same file metadata and an `answer` object to accept or reject.
+
+```js
+bc.files.bind("newFileTransfer", (channel, pid, file, answer) => {
+  console.log(file);
+  // {
+  //   "id": "iu798d4n",
+  //   "name": "my_file.pdf",
+  //   "size": "55.05 KB"
+  // }
+
+  const confirmed = window.confirm(`Accept file "${file.name}" (${file.size}) from ${pid}?`);
+  if (confirmed) {
+    answer.ok();
+  } else {
+    answer.cancel();
+  }
+});
+```
+
+### Progress tracking
+
+Once accepted, `fileTransferProgress` fires periodically on both sides with the current completion percentage.
+
+```js
+bc.files.bind("fileTransferProgress", (id, progression) => {
+  console.log(`Transfer ${id}: ${progression}%`);
+  document.getElementById(`progress-${id}`).value = progression;
+});
+```
+
+### Bitrate monitoring
+
+`fileTransferBitrate` fires alongside progress updates with current throughput information.
+
+```js
+bc.files.bind("fileTransferBitrate", (id, progression) => {
+  console.log(`Transfer ${id} bitrate:`, progression);
+});
+```
+
+### Completion
+
+When the transfer finishes, different events fire on each side.
+
+```js
+// Sender
+bc.files.bind("fileSent", id => {
+  console.log("File sent successfully, transfer id:", id);
+});
+
+// Recipient — includes a download URL
+bc.files.bind("fileReceived", (id, file) => {
+  console.log(file);
+  // {
+  //   id: "iu798d4n",
+  //   name: "my_file.pdf",
+  //   url: "..."
+  // }
+
+  const link = document.createElement("a");
+  link.href = file.url;
+  link.download = file.name;
+  link.textContent = `Download ${file.name}`;
+  document.body.appendChild(link);
+});
+```
+
+### Cancellation
+
+If the recipient rejects the transfer, `fileTransferAborted` fires on both sides.
+
+```js
+bc.files.bind("fileTransferAborted", id => {
+  console.log("Transfer aborted:", id);
+  document.getElementById(`progress-${id}`)?.remove();
+});
+```
+
+## Getting active transfers
+
+Returns an object mapping remote user IDs to their active `FileTransfert` for a given room.
+
+```js
+console.log(bc.getFileTransferts("myConferenceRoom"));
+// { "St9d9JU7": FileTransfert, ... }
+```
+
+## Complete send/receive example
+
+```js
+bc.init({
+  appId: "e3bvcx908",
+  appKey: "edhh64ksMpnaCcX8r29uOjH9v35",
+  userName: "John Doe"
+});
+
+bc.connect();
+
+// --- Sender ---
+document.getElementById("send-file-btn").addEventListener("click", () => {
+  const filePath = document.getElementById("file-input").value;
+  bc.sendFile("user-1", "myConferenceRoom", filePath);
+});
+
+bc.files.bind("fileTransferWaiting", (channel, pid, file) => {
+  console.log(`Waiting for ${pid} to accept ${file.name} (${file.size})`);
+  showProgress(file.id, file.name);
+});
+
+bc.files.bind("fileTransferProgress", (id, progression) => {
+  updateProgress(id, progression);
+});
+
+bc.files.bind("fileTransferBitrate", (id, progression) => {
+  console.log(`Transfer ${id} bitrate:`, progression);
+});
+
+bc.files.bind("fileSent", id => {
+  console.log("File sent:", id);
+  removeProgress(id);
+});
+
+bc.files.bind("fileTransferAborted", id => {
+  console.log("Transfer cancelled:", id);
+  removeProgress(id);
+});
+
+// --- Recipient ---
+bc.files.bind("newFileTransfer", (channel, pid, file, answer) => {
+  const confirmed = window.confirm(`Accept "${file.name}" (${file.size}) from ${pid}?`);
+  if (confirmed) {
+    showProgress(file.id, file.name);
+    answer.ok();
+  } else {
+    answer.cancel();
+  }
+});
+
+bc.files.bind("fileReceived", (id, file) => {
+  removeProgress(id);
+
+  const link = document.createElement("a");
+  link.href = file.url;
+  link.download = file.name;
+  link.textContent = `Download ${file.name}`;
+  document.getElementById("downloads").appendChild(link);
+});
+
+// --- Helpers ---
+function showProgress(id, name) {
+  const container = document.getElementById("transfers");
+  const row = document.createElement("div");
+  row.id = `transfer-${id}`;
+  row.innerHTML = `<span>${name}</span><progress id="progress-${id}" max="100" value="0"></progress>`;
+  container.appendChild(row);
+}
+
+function updateProgress(id, value) {
+  const bar = document.getElementById(`progress-${id}`);
+  if (bar) bar.value = value;
+}
+
+function removeProgress(id) {
+  document.getElementById(`transfer-${id}`)?.remove();
+}
+```
+
+## Event reference
+
+| Event | Bus | Side | Description |
+|---|---|---|---|
+| `fileTransferWaiting` | `bc.files` | Sender | Transfer initiated, waiting for recipient |
+| `newFileTransfer` | `bc.files` | Recipient | Transfer request received |
+| `fileTransferProgress` | `bc.files` | Both | Periodic progress update |
+| `fileTransferBitrate` | `bc.files` | Both | Periodic bitrate update |
+| `fileSent` | `bc.files` | Sender | Transfer completed |
+| `fileReceived` | `bc.files` | Recipient | Transfer completed, file available |
+| `fileTransferAborted` | `bc.files` | Both | Transfer cancelled or rejected |

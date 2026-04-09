@@ -1,0 +1,304 @@
+---
+title: "Channel & File Events"
+description: "Events emitted by data channels and file transfers"
+---
+
+Bistri Conference JS provides two separate event namespaces for peer-to-peer data communication: `bc.channels` for data channels and `bc.files` for file transfers. Both follow the same bind/unbind pattern as signaling and stream events.
+
+---
+
+## Data channel events
+
+Data channel events are emitted on `bc.channels`. Use `bc.channels.bind()` to subscribe and `bc.channels.unbind()` to remove handlers.
+
+```js
+bc.channels.bind("dataChannelCreated", (channel, pid) => {
+  channel.onMessage = (msg) => console.log("Message from", pid, ":", msg);
+  channel.send("Hello!");
+});
+```
+
+### `dataChannelCreated`
+
+Triggered on the caller side when a new data channel has been successfully created. Related to `bc.openDataChannel()`.
+
+<Note>
+  If the caller was not already in the room, `joinedRoom` is triggered first, then `dataChannelCreated`.
+</Note>
+
+<ResponseField name="channel" type="DataChannel">
+  The data channel object for sending and receiving messages.
+
+  <Expandable title="DataChannel properties">
+    <ResponseField name="label" type="string">
+      The label identifying this data channel (e.g., `"chat"`).
+    </ResponseField>
+
+    <ResponseField name="send" type="function">
+      Send a message to the remote peer. Accepts a string or binary data.
+
+      ```js
+      channel.send("Hello!");
+      ```
+    </ResponseField>
+
+    <ResponseField name="close" type="function">
+      Close the data channel.
+
+      ```js
+      channel.close();
+      ```
+    </ResponseField>
+
+    <ResponseField name="onOpen" type="function | undefined">
+      Callback invoked when the channel opens. Assign a function to handle the open event.
+
+      ```js
+      channel.onOpen = () => console.log("Channel open");
+      ```
+    </ResponseField>
+
+    <ResponseField name="onMessage" type="function | undefined">
+      Callback invoked when a message is received. Assign a function to handle incoming messages.
+
+      ```js
+      channel.onMessage = (msg) => console.log("Received:", msg);
+      ```
+    </ResponseField>
+
+    <ResponseField name="onClose" type="function | undefined">
+      Callback invoked when the channel closes. Assign a function to handle the close event.
+
+      ```js
+      channel.onClose = () => console.log("Channel closed");
+      ```
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+---
+
+### `dataChannelRequested`
+
+Triggered on the callee side when a remote participant has requested a new data channel. Related to `bc.openDataChannel()`.
+
+The `channel` object is the same shape as in `dataChannelCreated`. Assign callbacks before the channel opens to avoid missing the `onOpen` event.
+
+<ResponseField name="channel" type="DataChannel">
+  The data channel object. See the `dataChannelCreated` event for the full property reference.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+```js
+bc.channels.bind("dataChannelRequested", (channel, pid) => {
+  channel.onOpen = () => channel.send("Ready!");
+  channel.onMessage = (msg) => console.log("Message from", pid, ":", msg);
+  channel.onClose = () => console.log("Channel with", pid, "closed");
+});
+```
+
+---
+
+## File transfer events
+
+File transfer events are emitted on `bc.files`. Use `bc.files.bind()` to subscribe and `bc.files.unbind()` to remove handlers.
+
+### `fileTransferWaiting`
+
+Triggered on the sender side when a file transfer has been initiated and is waiting for the recipient to accept. Related to `bc.sendFile()`.
+
+<ResponseField name="channel" type="DataChannel">
+  The underlying data channel used for the transfer.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The recipient's session ID.
+</ResponseField>
+
+<ResponseField name="file" type="object">
+  Information about the file being transferred.
+
+  <Expandable title="file properties">
+    <ResponseField name="id" type="string">
+      Unique identifier for this file transfer.
+    </ResponseField>
+
+    <ResponseField name="name" type="string">
+      The file name (e.g., `"my_file.pdf"`).
+    </ResponseField>
+
+    <ResponseField name="size" type="string">
+      Human-readable file size (e.g., `"55.05 KB"`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### `newFileTransfer`
+
+Triggered on the recipient side when a file transfer request is received. The recipient must call `answer.ok()` to accept or `answer.cancel()` to reject the transfer. Related to `bc.sendFile()`.
+
+<ResponseField name="channel" type="DataChannel">
+  The underlying data channel used for the transfer.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The sender's session ID.
+</ResponseField>
+
+<ResponseField name="file" type="object">
+  Information about the file being offered.
+
+  <Expandable title="file properties">
+    <ResponseField name="id" type="string">
+      Unique identifier for this file transfer.
+    </ResponseField>
+
+    <ResponseField name="name" type="string">
+      The file name (e.g., `"my_file.pdf"`).
+    </ResponseField>
+
+    <ResponseField name="size" type="string">
+      Human-readable file size (e.g., `"55.05 KB"`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="answer" type="object">
+  Functions to accept or reject the incoming file transfer.
+
+  <Expandable title="answer properties">
+    <ResponseField name="ok" type="function">
+      Accept the file transfer request and begin receiving the file.
+    </ResponseField>
+
+    <ResponseField name="cancel" type="function">
+      Reject the file transfer request.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### `fileTransferProgress`
+
+Triggered periodically on both sender and recipient sides while a file transfer is in progress. Related to `answer.ok()`.
+
+<ResponseField name="id" type="string">
+  The unique identifier of the file transfer.
+</ResponseField>
+
+<ResponseField name="progression" type="number">
+  Transfer progress as a percentage (0–100).
+</ResponseField>
+
+---
+
+### `fileTransferBitrate`
+
+Triggered periodically during an active file transfer with the current transfer bitrate. Related to `answer.ok()`.
+
+<ResponseField name="id" type="string">
+  The unique identifier of the file transfer.
+</ResponseField>
+
+<ResponseField name="progression" type="string">
+  Current transfer bitrate as a human-readable string.
+</ResponseField>
+
+---
+
+### `fileTransferAborted`
+
+Triggered when a file transfer request has been rejected by the recipient. Related to `answer.cancel()`.
+
+<ResponseField name="id" type="string">
+  The unique identifier of the aborted file transfer.
+</ResponseField>
+
+---
+
+### `fileSent`
+
+Triggered on the sender side when the file transfer has completed successfully.
+
+<ResponseField name="id" type="string">
+  The unique identifier of the completed file transfer.
+</ResponseField>
+
+---
+
+### `fileReceived`
+
+Triggered on the recipient side when the file transfer has completed and the file is ready to download.
+
+<ResponseField name="id" type="string">
+  The unique identifier of the completed file transfer.
+</ResponseField>
+
+<ResponseField name="file" type="object">
+  Information about the received file, including a download URL.
+
+  <Expandable title="file properties">
+    <ResponseField name="id" type="string">
+      The file transfer identifier.
+    </ResponseField>
+
+    <ResponseField name="name" type="string">
+      The file name (e.g., `"my_file.pdf"`).
+    </ResponseField>
+
+    <ResponseField name="url" type="string">
+      A URL that can be used to download or display the received file.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Complete file receive example
+
+The following example shows the full flow from receiving a transfer request to downloading the completed file.
+
+```js
+// Step 1: Recipient receives the file transfer request
+bc.files.bind("newFileTransfer", (channel, pid, file, answer) => {
+  const userAccepted = confirm(
+    `${pid} wants to send you "${file.name}" (${file.size}). Accept?`
+  );
+
+  if (userAccepted) {
+    answer.ok();
+  } else {
+    answer.cancel();
+  }
+});
+
+// Step 2: Show transfer progress while receiving
+bc.files.bind("fileTransferProgress", (id, progression) => {
+  const bar = document.getElementById("progress-" + id);
+  if (bar) bar.value = progression;
+});
+
+// Step 3: Handle rejection
+bc.files.bind("fileTransferAborted", (id) => {
+  console.log("Transfer", id, "was rejected or aborted.");
+});
+
+// Step 4: Download the file when transfer completes
+bc.files.bind("fileReceived", (id, file) => {
+  const link = document.createElement("a");
+  link.href = file.url;
+  link.download = file.name;
+  link.click();
+  console.log("File received:", file.name);
+});
+```

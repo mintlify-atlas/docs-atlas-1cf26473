@@ -1,0 +1,142 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Bistri Conference JS",
+  "projectDescription": "A JavaScript library for building real-time audio and video conferencing applications using WebRTC and the Bistri Signaling Server.",
+  "theme": "luma",
+  "primaryColor": "#242b2c",
+  "lightColor": "#6a6a6d",
+  "darkColor": "#ebeaea",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "browser-support"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/audio-video-calls",
+              "guides/room-management",
+              "guides/screen-sharing",
+              "guides/data-channels",
+              "guides/file-transfer",
+              "guides/media-controls"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core",
+            "pages": [
+              "api/initialization",
+              "api/connection"
+            ]
+          },
+          {
+            "group": "Rooms & Calls",
+            "pages": [
+              "api/rooms",
+              "api/calls",
+              "api/streams"
+            ]
+          },
+          {
+            "group": "Data & Files",
+            "pages": [
+              "api/data-channels",
+              "api/file-transfers"
+            ]
+          },
+          {
+            "group": "Events",
+            "pages": [
+              "api/signaling-events",
+              "api/stream-events",
+              "api/channel-events"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "WebRTC-based real-time audio and video calls",
+    "Multi-participant conference rooms",
+    "Screen sharing support",
+    "Peer-to-peer data channels",
+    "File transfer between participants",
+    "Audio/video mute controls and monitoring",
+    "Custom signaling messages",
+    "Connection statistics and diagnostics",
+    "Browser compatibility detection",
+    "TURN/STUN server configuration"
+  ],
+  "publicApiSurface": [
+    "bc.init(options)",
+    "bc.set(options)",
+    "bc.connect()",
+    "bc.disconnect()",
+    "bc.isConnected()",
+    "bc.isCompatible()",
+    "bc.isScreenSharingCompatible()",
+    "bc.getClient()",
+    "bc.getMediaSources(callback)",
+    "bc.onMediaSourcesUpdated(callback)",
+    "bc.startStream(constraints, success, error)",
+    "bc.updateStream(stream, constraints, success, error)",
+    "bc.stopStream(stream, callback)",
+    "bc.attachStream(stream, node, options)",
+    "bc.reattachStream(stream, options)",
+    "bc.detachStream(stream)",
+    "bc.cloneStream(stream)",
+    "bc.mergeStream(stream, target, stop)",
+    "bc.dummyStream()",
+    "bc.setTrackDescription(stream, kind, description)",
+    "bc.stopTrack(stream, kind, remove)",
+    "bc.joinRoom(name, capacity)",
+    "bc.quitRoom(name)",
+    "bc.call(userid, room, options)",
+    "bc.updateCall(userid, room, options)",
+    "bc.endCall(userid, room)",
+    "bc.endCalls(room)",
+    "bc.openDataChannel(userid, label, room)",
+    "bc.sendFile(userid, room, path)",
+    "bc.sendCustomSignal(userid, room, data)",
+    "bc.getLocalStreams()",
+    "bc.getRemoteStreams(room)",
+    "bc.getLocalTracks()",
+    "bc.getRemoteTracks(room)",
+    "bc.getDataChannels(room)",
+    "bc.getFileTransferts(room)",
+    "bc.getRoomMembers()",
+    "bc.allowMonitorAudioActivity()",
+    "bc.monitorAudioActivity(stream, callback)",
+    "bc.muteSound(stream, mute)",
+    "bc.isSoundMuted(stream)",
+    "bc.muteAllSounds(mute)",
+    "bc.isAllSoundsMuted()",
+    "bc.muteVideo(stream, mute)",
+    "bc.toggleVideo(stream)",
+    "bc.isVideoMuted()",
+    "bc.muteMicrophone(mute)",
+    "bc.isMicrophoneMuted()",
+    "bc.signaling.bind(event, handler)",
+    "bc.signaling.unbind(event, handler)",
+    "bc.streams.bind(event, handler)",
+    "bc.streams.unbind(event, handler)",
+    "bc.channels.bind(event, handler)",
+    "bc.channels.unbind(event, handler)",
+    "bc.files.bind(event, handler)",
+    "bc.files.unbind(event, handler)"
+  ]
+}

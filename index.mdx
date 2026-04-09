@@ -1,97 +1,76 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Bistri Conference JS"
+description: "Add real-time audio and video conferencing to your web application — powered by WebRTC and the Bistri Signaling Server."
 ---
 
-## Setting up
+Bistri Conference JS is a JavaScript library that makes peer-to-peer audio/video calls, screen sharing, data channels, and file transfer accessible with a clean, event-driven API. Include a single script tag and start building conference features in minutes.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get a working audio/video call running in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="API Reference" icon="code" href="/api/initialization">
+    Complete reference for every method and event
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Audio & Video Calls" icon="video" href="/guides/audio-video-calls">
+    Learn how to start and manage calls
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Room Management" icon="users" href="/guides/room-management">
+    Create and manage multi-participant rooms
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Get started in 3 steps
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Include the library">
+    Add a single `<script>` tag to your page — no npm install required.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+    ```html
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/bistri/bistri-conference-js/dist/bistri.conference-3.5.21.js"></script>
+    ```
+  </Step>
+  <Step title="Initialize with your credentials">
+    Call `bc.init()` with your Application ID and Key from the [Bistri developer portal](https://api.developers.bistri.com/admin/applications).
 
-## Need inspiration?
+    ```js
+    bc.init({
+      appId: "your-app-id",
+      appKey: "your-app-key",
+      userName: "Jane Doe"
+    });
+    ```
+  </Step>
+  <Step title="Connect and start a call">
+    Connect to the signaling server, join a room, and call a participant.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    ```js
+    bc.connect();
+
+    bc.signaling.bind("connected", () => {
+      bc.joinRoom("my-conference-room");
+    });
+
+    bc.signaling.bind("joinedRoom", () => {
+      bc.call("remote-user-id", "my-conference-room", { stream: localStream });
+    });
+    ```
+  </Step>
+</Steps>
+
+## Explore the guides
+
+<CardGroup cols={2}>
+  <Card title="Screen Sharing" icon="display" href="/guides/screen-sharing">
+    Share your screen or a specific application window
+  </Card>
+  <Card title="Data Channels" icon="satellite-dish" href="/guides/data-channels">
+    Send messages directly between participants
+  </Card>
+  <Card title="File Transfer" icon="file-arrow-up" href="/guides/file-transfer">
+    Transfer files peer-to-peer without a server
+  </Card>
+  <Card title="Media Controls" icon="sliders" href="/guides/media-controls">
+    Mute, monitor, and control audio and video
+  </Card>
+</CardGroup>

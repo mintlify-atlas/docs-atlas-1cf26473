@@ -1,0 +1,206 @@
+---
+title: "Room Management"
+description: "Create and manage multi-participant conference rooms"
+---
+
+## What rooms are
+
+Rooms are the organizational unit in Bistri Conference. A room groups participants together and provides the namespace for calls, data channels, and file transfers. Every call, data channel, and file transfer belongs to a room.
+
+When the first user joins a room it is created automatically. When the last user leaves, it is destroyed. You can limit the maximum number of participants by setting a `capacity` when the room is first created.
+
+## Joining a room
+
+Call `bc.joinRoom()` with a room name to join (or create) a room. Pass an optional `capacity` to cap the number of participants — this value only applies when the room is first created by the first user to join.
+
+```js
+bc.joinRoom("myConferenceRoom", 4);
+```
+
+On success the `joinedRoom` event fires on your client. All other members already in the room receive a `peerJoinedRoom` event.
+
+### `joinedRoom` payload
+
+```js
+bc.signaling.bind("joinedRoom", data => {
+  console.log(data);
+  // {
+  //   "room": "myConferenceRoom",
+  //   "members": [
+  //     { "id": "aVlxUi", "name": "Jane Doe" },
+  //     ...
+  //   ]
+  // }
+});
+```
+
+The `members` array lists every participant already present in the room at the moment you joined.
+
+## Responding to participants joining
+
+When another user joins a room you are in, `peerJoinedRoom` fires on your client.
+
+```js
+bc.signaling.bind("peerJoinedRoom", peer => {
+  console.log(peer);
+  // {
+  //   "room": "myConferenceRoom",
+  //   "name": "John Doe",
+  //   "pid": "rfpWEk"
+  // }
+});
+```
+
+## Responding to participants leaving
+
+When a participant leaves, `peerQuittedRoom` fires on every remaining member.
+
+```js
+bc.signaling.bind("peerQuittedRoom", peer => {
+  console.log(peer);
+  // {
+  //   "room": "myConferenceRoom",
+  //   "pid": "rfpWEk"
+  // }
+});
+```
+
+## Quitting a room
+
+```js
+bc.quitRoom("myConferenceRoom");
+```
+
+Your client receives `quittedRoom`. All remaining room members receive `peerQuittedRoom`.
+
+```js
+bc.signaling.bind("quittedRoom", data => {
+  console.log(data);
+  // { "room": "myConferenceRoom" }
+});
+```
+
+## Querying room state
+
+### Get room members
+
+Returns an array of all participants currently in the room.
+
+```js
+console.log(bc.getRoomMembers("myConferenceRoom"));
+// [ { "id": "St9d9JU7", name: "Jane Smith" }, ... ]
+```
+
+### Get remote streams
+
+Returns an object mapping remote user IDs to their `MediaStream`.
+
+```js
+console.log(bc.getRemoteStreams("myConferenceRoom"));
+// { "St9d9JU7": MediaStream, ... }
+```
+
+### Get data channels
+
+Returns an object mapping remote user IDs to their `DataChannel`.
+
+```js
+console.log(bc.getDataChannels("myConferenceRoom"));
+// { "St9d9JU7": DataChannel, ... }
+```
+
+## Error handling
+
+If joining or quitting a room fails, an error event fires with a code and reason.
+
+```js
+bc.signaling.bind("joinRoomError", error => {
+  console.error(error);
+  // { "code": "xxx", "reason": "..." }
+});
+
+bc.signaling.bind("quitRoomError", error => {
+  console.error(error);
+  // { "code": "xxx", "reason": "..." }
+});
+```
+
+## Complete multi-participant room example
+
+The following example connects to the signaling server, joins a room, and handles all participant lifecycle events. It also sets up call handling so that each joining peer gets a video call automatically.
+
+```js
+bc.init({
+  appId: "e3bvcx908",
+  appKey: "edhh64ksMpnaCcX8r29uOjH9v35",
+  userName: "John Doe"
+});
+
+bc.connect();
+
+let localStream;
+
+bc.signaling.bind("connected", session => {
+  // Acquire local stream then join the room
+  bc.startStream(
+    { audio: true, video: true },
+    stream => {
+      localStream = stream;
+      bc.attachStream(localStream, document.getElementById("local-video"), { mirror: true });
+      bc.joinRoom("myConferenceRoom", 6);
+    },
+    error => console.error(error)
+  );
+});
+
+bc.signaling.bind("joinedRoom", data => {
+  console.log("Joined room:", data.room);
+  console.log("Members already present:", data.members);
+
+  // Call everyone already in the room
+  data.members.forEach(member => {
+    bc.call(member.id, data.room, { stream: localStream });
+  });
+});
+
+bc.signaling.bind("peerJoinedRoom", peer => {
+  console.log("New participant joined:", peer.name, peer.pid);
+  // Call the new arrival
+  bc.call(peer.pid, peer.room, { stream: localStream });
+});
+
+bc.signaling.bind("peerQuittedRoom", peer => {
+  console.log("Participant left:", peer.pid);
+});
+
+bc.signaling.bind("quittedRoom", data => {
+  console.log("Left room:", data.room);
+});
+
+bc.streams.bind("streamAdded", (stream, pid) => {
+  const video = document.createElement("div");
+  video.id = `remote-${pid}`;
+  document.getElementById("remote-container").appendChild(video);
+  bc.attachStream(stream, video);
+});
+
+bc.streams.bind("streamClosed", (stream, pid) => {
+  const el = document.getElementById(`remote-${pid}`);
+  if (el) el.remove();
+});
+
+bc.signaling.bind("joinRoomError", error => {
+  console.error("Could not join room:", error.reason);
+});
+```
+
+## Event reference
+
+| Event | Bus | Description |
+|---|---|---|
+| `joinedRoom` | `bc.signaling` | Successfully joined a room |
+| `joinRoomError` | `bc.signaling` | Error joining a room |
+| `quittedRoom` | `bc.signaling` | Successfully left a room |
+| `quitRoomError` | `bc.signaling` | Error leaving a room |
+| `peerJoinedRoom` | `bc.signaling` | Another participant joined |
+| `peerQuittedRoom` | `bc.signaling` | Another participant left |

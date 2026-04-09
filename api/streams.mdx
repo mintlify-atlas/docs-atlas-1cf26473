@@ -1,0 +1,310 @@
+---
+title: "Streams"
+description: "Manage MediaStream objects — start, stop, attach, and manipulate streams"
+---
+
+## bc.startStream(constraints, success, error)
+
+Get a new audio/video or screen-sharing stream.
+
+<Warning>
+  Your page must be served over **HTTPS** to request audio/video or screen-sharing streams.
+</Warning>
+
+<ParamField path="constraints" type="object | string" required>
+  Either a [getUserMedia constraints object](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) for audio/video, or the string `"screen-sharing[:framerate]"` to request a screen-sharing stream.
+</ParamField>
+
+<ParamField path="success" type="function" required>
+  Called with the `MediaStream` when it becomes available.
+</ParamField>
+
+<ParamField path="error" type="function">
+  Called with an error when the stream cannot be obtained.
+
+  Possible error types:
+  - `NotFoundError` — requested audio/video device not found
+  - `NotReadableError` — device not available or in use by another application
+  - `OverconstrainedError` — requested constraints cannot be satisfied
+  - `NotAllowedError` — user denied access to the device
+</ParamField>
+
+```js
+// Audio/video stream with constraints
+bc.startStream(
+  {
+    audio: true,
+    video: {
+      width: { min: 1024, ideal: 1280, max: 1920 },
+      height: { min: 576, ideal: 720, max: 1080 }
+    }
+  },
+  (stream) => console.log(stream),
+  (error) => console.log(error)
+);
+
+// Screen-sharing stream with framerate
+bc.startStream(
+  "screen-sharing:15",
+  (stream) => console.log(stream)
+);
+
+// MediaStream { ... }
+```
+
+---
+
+## bc.updateStream(stream, constraints, success, error)
+
+Update an existing stream with new constraints.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream to update.
+</ParamField>
+
+<ParamField path="constraints" type="object" required>
+  New [getUserMedia constraints](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia) to apply.
+</ParamField>
+
+<ParamField path="success" type="function" required>
+  Called with the updated `MediaStream`.
+</ParamField>
+
+<ParamField path="error" type="function">
+  Called with an error when the update fails. Possible error types are the same as `startStream`.
+</ParamField>
+
+```js
+bc.updateStream(
+  localStream,
+  {
+    video: {
+      frameRate: { min: 5, ideal: 10, max: 15 }
+    }
+  },
+  (updatedStream) => console.log(updatedStream),
+  (error) => console.log(error)
+);
+
+// MediaStream { ... }
+```
+
+---
+
+## bc.stopStream(stream, callback)
+
+Stop all tracks in a stream.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream to stop.
+</ParamField>
+
+<ParamField path="callback" type="function">
+  Called with the stopped `MediaStream`.
+</ParamField>
+
+```js
+bc.stopStream(stream, (stoppedStream) => console.log(stoppedStream));
+
+// MediaStream { ... }
+```
+
+---
+
+## bc.attachStream(stream, node [, options])
+
+Attach a stream to the DOM to render it in a video or audio element.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream to render.
+</ParamField>
+
+<ParamField path="node" type="DOM node" required>
+  Target DOM node. Can be a `<video>` or `<audio>` element, or a container element.
+</ParamField>
+
+<ParamField path="options.mirror" type="boolean" default="false">
+  Flip video horizontally, like a mirror view.
+</ParamField>
+
+<ParamField path="options.controls" type="boolean" default="false">
+  Show native audio/video controls on the player.
+</ParamField>
+
+<ParamField path="options.fullscreen" type="boolean" default="false">
+  Toggle fullscreen when the user clicks on the video.
+</ParamField>
+
+```js
+bc.attachStream(stream, document.body, { mirror: true });
+```
+
+---
+
+## bc.reattachStream(stream [, options])
+
+Refresh stream rendering after the stream has been updated via `updateStream` or `updateCall`.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream to re-render.
+</ParamField>
+
+<ParamField path="options.mirror" type="boolean" default="false">
+  Flip video horizontally.
+</ParamField>
+
+<ParamField path="options.controls" type="boolean" default="false">
+  Show native audio/video controls.
+</ParamField>
+
+<ParamField path="options.fullscreen" type="boolean" default="false">
+  Toggle fullscreen on click.
+</ParamField>
+
+```js
+bc.reattachStream(stream, { mirror: true });
+```
+
+<Note>
+  Call `reattachStream` after `bc.updateStream()` or `bc.updateCall()` to ensure the DOM element reflects the updated tracks.
+</Note>
+
+---
+
+## bc.detachStream(stream)
+
+Destroy the rendering of a stream and remove its player from the DOM.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream whose rendering will be destroyed.
+</ParamField>
+
+```js
+bc.detachStream(stream);
+```
+
+---
+
+## bc.cloneStream(stream)
+
+Clone a stream into a new independent `MediaStream` object.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream to clone.
+</ParamField>
+
+Returns a new `MediaStream`.
+
+```js
+const cloned = bc.cloneStream(localStream);
+
+// MediaStream { ... }
+```
+
+<Note>
+  Use `cloneStream` when you need to render or process the same stream in multiple places without sharing the same object reference.
+</Note>
+
+---
+
+## bc.mergeStream(stream, target [, stop])
+
+Override all audio and video tracks of the target stream with tracks from the source stream.
+
+<ParamField path="stream" type="MediaStream" required>
+  Source stream whose tracks will be copied into `target`.
+</ParamField>
+
+<ParamField path="target" type="MediaStream" required>
+  Destination stream. Its existing tracks are overridden.
+</ParamField>
+
+<ParamField path="stop" type="boolean" default="false">
+  When `true`, the overridden tracks are stopped after being replaced.
+</ParamField>
+
+Returns the `target` stream.
+
+```js
+bc.mergeStream(newStream, localStream);
+
+// localStream now contains tracks from newStream
+```
+
+---
+
+## bc.dummyStream()
+
+Create an empty `MediaStream` with no audio or video tracks.
+
+Returns a `MediaStream`.
+
+```js
+const placeholder = bc.dummyStream();
+
+// MediaStream { id: "...", active: true, getTracks: [] }
+```
+
+<Note>
+  Use `dummyStream` as a placeholder before a real stream is available — for example, to initiate a call structure before the user grants camera access.
+</Note>
+
+---
+
+## bc.setTrackDescription(stream, kind, description)
+
+Set a text description on an audio or video track. The description is available on the remote side via `stream.videoDesc` or `stream.audioDesc`.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream containing the track to describe.
+</ParamField>
+
+<ParamField path="kind" type="string" required>
+  Track type: `"audio"` or `"video"`.
+</ParamField>
+
+<ParamField path="description" type="string" required>
+  Description text to attach to the track.
+</ParamField>
+
+```js
+bc.setTrackDescription(localStream, "video", "Front Camera");
+
+console.log(localStream.videoDesc);
+// "Front Camera"
+```
+
+On the remote side, once the stream is received:
+
+```js
+bc.streams.bind("streamAdded", (stream, pid) => {
+  console.log(stream.videoDesc); // "Front Camera"
+  console.log(stream.audioDesc); // description for the audio track
+});
+```
+
+---
+
+## bc.stopTrack(stream, kind [, remove])
+
+Stop the audio or video track of a stream.
+
+<ParamField path="stream" type="MediaStream" required>
+  The stream containing the track to stop.
+</ParamField>
+
+<ParamField path="kind" type="string" required>
+  Track type: `"audio"` or `"video"`.
+</ParamField>
+
+<ParamField path="remove" type="boolean" default="false">
+  When `true`, the track is also removed from the stream after being stopped.
+</ParamField>
+
+```js
+// Stop the video track but keep it in the stream
+bc.stopTrack(localStream, "video");
+
+// Stop and remove the audio track from the stream
+bc.stopTrack(localStream, "audio", true);
+```

@@ -1,0 +1,181 @@
+---
+title: "Data Channels"
+description: "Open and manage peer-to-peer data channels for real-time messaging"
+---
+
+Data channels let you send arbitrary messages directly between participants over a WebRTC peer connection, without routing through a server.
+
+## Methods
+
+### bc.openDataChannel(userid, label, room)
+
+Create a new data channel with a remote participant.
+
+```js
+bc.openDataChannel("user-1", "chat", "myConferenceRoom");
+```
+
+<ParamField path="userid" type="string" required>
+  The remote user's ID to open the data channel with.
+</ParamField>
+
+<ParamField path="label" type="string" required>
+  A label identifying the type of channel (e.g. `"chat"`, `"game-state"`).
+</ParamField>
+
+<ParamField path="room" type="string" required>
+  The room name the channel is scoped to. If the caller has not already joined this room, they are automatically added and the `joinedRoom` event fires first.
+</ParamField>
+
+**Events**
+
+| Scenario | Event |
+|---|---|
+| Callee is already in the room | `dataChannelCreated` on the caller; `dataChannelRequested` on the callee |
+| Callee is not in the room | `incomingRequest` on the callee |
+| Connection fails | `callFailed` on both sides |
+
+---
+
+### bc.getDataChannels(room)
+
+Return all active data channels in a room as a map of user ID to `DataChannel` object.
+
+```js
+const channels = bc.getDataChannels("myConferenceRoom");
+
+// { "St9d9JU7": DataChannel, ... }
+```
+
+<ParamField path="room" type="string" required>
+  The room name to retrieve data channels for.
+</ParamField>
+
+**Returns** — `Object` with `userid` / `DataChannel` pairs:
+
+```js
+{
+  "St9d9JU7": DataChannel,
+  "rfpWEk":   DataChannel
+}
+```
+
+---
+
+### bc.sendCustomSignal(userid, room, data)
+
+Send a custom signal to a specific participant. Use this to exchange arbitrary application-level messages through the signaling server.
+
+```js
+bc.sendCustomSignal("user-1", "myConferenceRoom", { action: "wizz" });
+```
+
+<ParamField path="userid" type="string" required>
+  The ID of the remote user to send the signal to.
+</ParamField>
+
+<ParamField path="room" type="string" required>
+  The room name the signal is scoped to.
+</ParamField>
+
+<ParamField path="data" type="string | object" required>
+  The request payload. Can be a plain string or any JSON-serializable object.
+</ParamField>
+
+**Events** — `customSignal` is triggered on the remote participant's side when the signal is received.
+
+---
+
+## The DataChannel object
+
+`DataChannel` objects are received through events — you do not instantiate them directly. They are delivered as arguments to `dataChannelCreated` and `dataChannelRequested` event handlers.
+
+```js
+{
+  "label": "chat",
+  "send": function(message) { … },
+  "close": function() { … },
+  "onOpen": undefined,
+  "onMessage": undefined,
+  "onClose": undefined
+}
+```
+
+<ResponseField name="label" type="string">
+  The label assigned when the channel was opened (e.g. `"chat"`, `"game-state"`).
+</ResponseField>
+
+<ResponseField name="send" type="function">
+  Sends a message to the remote peer. Accepts a string or object as the `message` argument.
+</ResponseField>
+
+<ResponseField name="close" type="function">
+  Closes the data channel.
+</ResponseField>
+
+<ResponseField name="onOpen" type="function">
+  Assign a callback here to be notified when the channel is open and ready.
+</ResponseField>
+
+<ResponseField name="onMessage" type="function">
+  Assign a callback here to handle incoming messages. Receives the raw message data as its argument.
+</ResponseField>
+
+<ResponseField name="onClose" type="function">
+  Assign a callback here to be notified when the channel closes.
+</ResponseField>
+
+### Usage pattern
+
+Set the callbacks on the channel object immediately after receiving it, then use `send` and `close` as needed.
+
+```js
+// Caller side — channel is ready after dataChannelCreated
+bc.channels.bind("dataChannelCreated", (channel, pid) => {
+  channel.onOpen = () => {
+    console.log("Channel open with", pid);
+    channel.send("Hello!");
+  };
+
+  channel.onMessage = (message) => {
+    console.log("Message from", pid, ":", message);
+  };
+
+  channel.onClose = () => {
+    console.log("Channel closed");
+  };
+});
+
+// Callee side — channel arrives via dataChannelRequested
+bc.channels.bind("dataChannelRequested", (channel, pid) => {
+  channel.onMessage = (message) => {
+    console.log("Received:", message);
+    // Echo back
+    channel.send("Got it: " + message);
+  };
+
+  channel.onClose = () => {
+    console.log("Channel with", pid, "closed");
+  };
+});
+
+// Close the channel when done
+channel.close();
+```
+
+### Binding channel events
+
+Use `bc.channels.bind` and `bc.channels.unbind` to attach and detach handlers:
+
+```js
+// Bind with a stored reference for later removal
+const ref = bc.channels.bind("dataChannelCreated", (channel, pid) => {
+  // ...
+});
+
+// Remove the specific handler
+bc.channels.unbind(ref);
+
+// Or remove all handlers for an event
+bc.channels.unbind("dataChannelCreated");
+```

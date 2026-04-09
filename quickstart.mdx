@@ -1,80 +1,229 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get a working audio/video call running in your browser in minutes."
+keywords: ["quickstart", "getting started", "audio", "video", "call", "WebRTC"]
 ---
 
-## Get started in three steps
+This guide walks you through building a working audio/video call from scratch using Bistri Conference JS.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Include the library">
+    Add the Bistri Conference JS script to your HTML page via CDN. No build step required.
 
-### Step 1: Set up your local environment
+    ```html
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/bistri/bistri-conference-js/dist/bistri.conference-3.5.21.js"></script>
+    ```
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    The `bc` global object is now available in your page.
+  </Step>
 
-### Step 2: Deploy your changes
+  <Step title="Get your credentials">
+    You need an **Application ID** and **Application Key** to authenticate with the Bistri Signaling Server. Create a free application at [api.developers.bistri.com](https://api.developers.bistri.com/admin/applications).
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    <Warning>
+      Set a referrer filter on your application to prevent your keys from being used by unauthorized domains. In your application settings, add a pattern like `my.domain.com*` (include the wildcard suffix to match all referrers on your domain).
+    </Warning>
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Check browser compatibility">
+    Before initializing, verify the user's browser supports WebRTC:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```javascript
+    if (!bc.isCompatible()) {
+      console.error("This browser does not support Bistri Conference JS.");
+      // Show an upgrade prompt to the user
+    }
+    ```
 
-### Step 3: Go live
+    `bc.isCompatible()` returns `true` if the browser meets the minimum requirements. See [Browser Support](/browser-support) for the full list of supported browsers and versions.
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Initialize the library">
+    Call `bc.init()` with your credentials and the display name for the local user:
+
+    ```javascript
+    bc.init({
+      appId: "your-app-id",
+      appKey: "your-app-key",
+      userName: "Jane Doe"
+    });
+    ```
+
+    You can also pass a `userId` to use a stable identifier across sessions. If omitted, a random ID is assigned.
+  </Step>
+
+  <Step title="Get a local media stream">
+    Request access to the user's camera and microphone with `bc.startStream()`:
+
+    ```javascript
+    bc.startStream(
+      { audio: true, video: true },
+      localStream => {
+        // Stream is ready — attach it to the DOM
+        bc.attachStream(localStream, document.getElementById("local-video"), { mirror: true });
+      },
+      error => {
+        console.error("Could not access camera/microphone:", error);
+      }
+    );
+    ```
+
+    <Note>
+      Your page must be served over **HTTPS** for `bc.startStream()` to request camera and microphone access. Browsers block media access on non-secure origins.
+    </Note>
+  </Step>
+
+  <Step title="Connect to the signaling server">
+    Call `bc.connect()` and listen for the `connected` event to know when the session is open:
+
+    ```javascript
+    bc.signaling.bind("connected", session => {
+      console.log("Connected with session ID:", session.id);
+    });
+
+    bc.signaling.bind("error", error => {
+      console.error("Connection error:", error.text);
+    });
+
+    bc.connect();
+    ```
+  </Step>
+
+  <Step title="Join a room">
+    Rooms are how Bistri Conference JS groups participants together. Join a room by name — it will be created automatically if it doesn't exist:
+
+    ```javascript
+    bc.signaling.bind("joinedRoom", data => {
+      console.log("Joined room:", data.room);
+      console.log("Other participants:", data.members);
+    });
+
+    bc.joinRoom("my-conference-room");
+    ```
+
+    The optional second argument sets a maximum participant capacity:
+
+    ```javascript
+    bc.joinRoom("my-conference-room", 4);
+    ```
+  </Step>
+
+  <Step title="Call another participant">
+    Once both participants are in the room, start a call using their user ID:
+
+    ```javascript
+    bc.call("remote-user-id", "my-conference-room", {
+      stream: localStream
+    });
+    ```
+
+    You can pass multiple streams at once — for example, a camera stream and a screen-sharing stream:
+
+    ```javascript
+    bc.call("remote-user-id", "my-conference-room", {
+      stream: [localStream, screenStream]
+    });
+    ```
+  </Step>
+
+  <Step title="Render the remote stream">
+    Listen for the `streamAdded` event to receive and display the remote participant's audio/video:
+
+    ```javascript
+    bc.streams.bind("streamAdded", (stream, pid) => {
+      console.log("Remote stream received from:", pid);
+      bc.attachStream(stream, document.getElementById("remote-video"));
+    });
+    ```
+
+    `attachStream()` accepts any DOM node as the second argument. If you pass a container element, the library creates and appends a `<video>` element inside it automatically.
+  </Step>
+</Steps>
+
+## Complete example
+
+Here's a minimal but complete page that puts all of the above together:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Bistri Conference JS — Demo</title>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/bistri/bistri-conference-js/dist/bistri.conference-3.5.21.js"></script>
+</head>
+<body>
+  <div id="local-video"></div>
+  <div id="remote-video"></div>
+
+  <script>
+    const APP_ID  = "your-app-id";
+    const APP_KEY = "your-app-key";
+    const ROOM    = "demo-room";
+
+    // 1. Check compatibility
+    if (!bc.isCompatible()) {
+      alert("Your browser does not support Bistri Conference JS.");
+    }
+
+    // 2. Initialize
+    bc.init({ appId: APP_ID, appKey: APP_KEY, userName: "Local User" });
+
+    // 3. Get local stream
+    let localStream;
+    bc.startStream(
+      { audio: true, video: true },
+      stream => {
+        localStream = stream;
+        bc.attachStream(localStream, document.getElementById("local-video"), { mirror: true });
+      },
+      error => console.error("Media error:", error)
+    );
+
+    // 4. Bind events before connecting
+    bc.signaling.bind("connected", session => {
+      console.log("Connected:", session.id);
+      bc.joinRoom(ROOM);
+    });
+
+    bc.signaling.bind("joinedRoom", data => {
+      console.log("Joined room:", data.room);
+      // Call any participants already in the room
+      data.members.forEach(member => {
+        bc.call(member.id, ROOM, { stream: localStream });
+      });
+    });
+
+    bc.signaling.bind("peerJoinedRoom", peer => {
+      // Call participants who join after us
+      bc.call(peer.pid, ROOM, { stream: localStream });
+    });
+
+    bc.streams.bind("streamAdded", (stream, pid) => {
+      console.log("Remote stream from:", pid);
+      bc.attachStream(stream, document.getElementById("remote-video"));
+    });
+
+    // 5. Connect
+    bc.connect();
+  </script>
+</body>
+</html>
+```
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Browser support" icon="globe" href="/browser-support">
+    Check which browsers and versions are supported
+  </Card>
+  <Card title="Media controls" icon="microphone" href="/guides/media-controls">
+    Mute, unmute, and switch devices during a call
+  </Card>
+  <Card title="Room management" icon="users" href="/guides/room-management">
+    Handle multi-party calls and room events
+  </Card>
+  <Card title="Screen sharing" icon="monitor" href="/guides/screen-sharing">
+    Add screen sharing to your application
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

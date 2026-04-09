@@ -1,0 +1,183 @@
+---
+title: "Calls"
+description: "Start, update, and end audio/video calls"
+---
+
+## bc.call(userid, room, options)
+
+Start a call with a remote user.
+
+<ParamField path="userid" type="string" required>
+  Remote user ID to call.
+</ParamField>
+
+<ParamField path="room" type="string" required>
+  Room name in which the call takes place.
+</ParamField>
+
+<ParamField path="options.stream" type="MediaStream | MediaStream[]">
+  Stream or array of streams to use for the call. Multiple streams can be passed simultaneously — for example, a camera stream and a screen-sharing stream.
+</ParamField>
+
+<ParamField path="options.sendonly" type="boolean" default="false">
+  When `true`, no stream is expected to be sent back by the remote peer.
+</ParamField>
+
+<ParamField path="options[audio-codec]" type="string">
+  Preferred audio codec. Examples: `"opus/48000/2"`, `"multiops/48000/5"`.
+</ParamField>
+
+<ParamField path="options[video-codec]" type="string">
+  Preferred video codec. Examples: `"VP8"`, `"VP9"`, `"H264"`.
+</ParamField>
+
+<ParamField path="options[audio-bitrate]" type="number">
+  Maximum audio bitrate sent and received, in kbps.
+</ParamField>
+
+<ParamField path="options[video-bitrate]" type="number">
+  Maximum video bitrate sent and received, in kbps.
+</ParamField>
+
+```js
+// Single stream
+bc.call("user-1", "myConferenceRoom", { stream: localStream });
+
+// Multiple streams (e.g., camera + screen share)
+bc.call("user-1", "myConferenceRoom", {
+  stream: [localStream, screenStream],
+  "video-codec": "VP9",
+  "video-bitrate": 1500
+});
+```
+
+**Events**
+
+| Event | Condition | Description |
+|---|---|---|
+| `joinedRoom` | Caller not previously in room | Caller is automatically added to the room. |
+| `streamAdded` | Callee already in room | Triggered on both sides when the remote stream is received. |
+| `incomingRequest` | Callee not in room | Triggered on the callee side as an invite to join. |
+| `callFailed` | Connection error | Triggered on both caller and callee sides. |
+
+---
+
+## bc.updateCall(userid, room, options)
+
+Update an existing call — replace, add, remove, or copy streams.
+
+<ParamField path="userid" type="string" required>
+  Remote user ID.
+</ParamField>
+
+<ParamField path="room" type="string" required>
+  Room name.
+</ParamField>
+
+<ParamField path="options.stream" type="object | object[]">
+  One or more stream action objects. Multiple actions can be applied at the same time.
+
+  Supported actions:
+
+  - `{ update: MediaStream }` — replace the existing media with an updated stream
+  - `{ add: MediaStream }` — add a new stream to the call
+  - `{ remove: MediaStream }` — remove a stream from the call
+  - `{ copy: [newStream, localStream] }` — copy tracks from `newStream` into `localStream` and update the call
+</ParamField>
+
+<ParamField path="options[audio-bitrate]" type="number">
+  Maximum audio bitrate sent and received, in kbps.
+</ParamField>
+
+<ParamField path="options[video-bitrate]" type="number">
+  Maximum video bitrate sent and received, in kbps.
+</ParamField>
+
+```js
+// Update one stream and add another simultaneously
+bc.updateCall("user-1", "myConferenceRoom", {
+  stream: [
+    { update: localStream },
+    { add: screenStream }
+  ]
+});
+
+// Remove a stream
+bc.updateCall("user-1", "myConferenceRoom", {
+  stream: { remove: screenStream }
+});
+
+// Copy tracks from one stream into another
+bc.updateCall("user-1", "myConferenceRoom", {
+  stream: { copy: [newStream, localStream] }
+});
+```
+
+---
+
+## bc.endCall(userid, room)
+
+End a call with a specific user.
+
+<ParamField path="userid" type="string" required>
+  Remote user ID.
+</ParamField>
+
+<ParamField path="room" type="string" required>
+  Room name.
+</ParamField>
+
+```js
+bc.endCall("user-1", "myConferenceRoom");
+```
+
+The `streamClosed` event is triggered on both sides when the call ends.
+
+---
+
+## bc.endCalls(room)
+
+End all calls in a room.
+
+<ParamField path="room" type="string" required>
+  Room name.
+</ParamField>
+
+```js
+bc.endCalls("myConferenceRoom");
+```
+
+The `streamClosed` event is triggered on both sides for each active call in the room.
+
+---
+
+## incomingCall event
+
+When `autoAcceptCall` is set to `false` in `bc.init()`, incoming call and data channel requests are not automatically accepted. Instead, the `incomingCall` event is triggered, giving you control to accept or reject the call programmatically.
+
+```js
+bc.signaling.bind("incomingCall", (call) => {
+  console.log(call);
+
+  // {
+  //   "type": "media",          // call type: "media" or "datachannel"
+  //   "pid": "rfpWEk",          // remote peer ID
+  //   "room": "myConferenceRoom",
+  //   "options": { ... },       // call options from the caller
+  //   "client": { ... },        // caller's browser info
+  //   "sendonly": false,        // true if caller expects no stream in return
+  //   "accept": function () {}, // call to accept the incoming call
+  //   "reject": function () {}  // call to reject the incoming call
+  // }
+
+  // Accept the call
+  call.accept();
+
+  // Or reject it
+  // call.reject();
+});
+```
+
+<Note>
+  Set `autoAcceptCall: false` in `bc.init()` options to enable manual call acceptance via the `incomingCall` event.
+</Note>

@@ -1,0 +1,218 @@
+---
+title: "Media Controls"
+description: "Mute, monitor, and control audio and video tracks"
+---
+
+<Tabs>
+  <Tab title="Audio controls">
+    ## Muting audio output for a stream
+
+    Use `bc.muteSound()` to silence the audio output of a specific stream without stopping the track. Check the current state with `bc.isSoundMuted()`.
+
+    ```js
+    // Mute audio output for a stream
+    bc.muteSound(localStream, true);
+
+    // Unmute
+    bc.muteSound(localStream, false);
+
+    // Check mute state
+    console.log(bc.isSoundMuted(localStream));
+    // true
+    ```
+
+    ## Muting all incoming audio
+
+    Mute or unmute audio output for every incoming stream at once.
+
+    ```js
+    bc.muteAllSounds(true);
+
+    // Check state
+    console.log(bc.isAllSoundsMuted());
+    // true
+    ```
+
+    ## Muting the microphone
+
+    `bc.muteMicrophone()` mutes the local audio input track.
+
+    ```js
+    bc.muteMicrophone(true);
+
+    // Check state
+    console.log(bc.isMicrophoneMuted());
+    // true
+    ```
+
+    ## Monitoring audio activity
+
+    Use `bc.monitorAudioActivity()` to receive a real-time audio level for a stream. Level is expressed as a percentage from 0 to 100.
+
+    <Note>
+      `bc.allowMonitorAudioActivity()` must be called inside a user gesture handler (such as a click event) before you can use `bc.monitorAudioActivity()`. This is a browser security requirement for AudioContext.
+    </Note>
+
+    ```js
+    // Must be called on a user gesture
+    document.addEventListener("click", bc.allowMonitorAudioActivity);
+
+    // Then monitor any stream
+    bc.monitorAudioActivity(localStream, level => {
+      console.log(level);
+      // 56
+      // 20
+      // 25
+    });
+    ```
+
+    A common use case is driving a speaking indicator in your UI.
+
+    ```js
+    bc.monitorAudioActivity(localStream, level => {
+      const indicator = document.getElementById("speaking-indicator");
+      indicator.style.opacity = level / 100;
+    });
+    ```
+
+    ## Stopping audio tracks
+
+    Stop only the audio track of a stream without affecting video.
+
+    ```js
+    bc.stopTrack(localStream, "audio");
+    ```
+
+    Pass `true` as the third argument to also remove the track from the stream after stopping it.
+
+    ```js
+    bc.stopTrack(localStream, "audio", true);
+    ```
+  </Tab>
+
+  <Tab title="Video controls">
+    ## Muting video input
+
+    `bc.muteVideo()` pauses the video track on a stream. The remote participant receives a `streamMuteChange` event.
+
+    ```js
+    // Mute video
+    bc.muteVideo(localStream, true);
+
+    // Unmute video
+    bc.muteVideo(localStream, false);
+    ```
+
+    ```js
+    // Remote side
+    bc.streams.bind("streamMuteChange", (status, pid) => {
+      console.log("Video mute status changed for", pid, ":", status);
+    });
+    ```
+
+    ## Toggling video tracks
+
+    `bc.toggleVideo()` goes further than muting — it physically adds or removes the video track from active calls. This is more bandwidth-efficient than muting. It also triggers `streamMuteChange` on the remote side and returns the new video status.
+
+    ```js
+    const isVideoOn = bc.toggleVideo(localStream);
+    console.log("Video is now:", isVideoOn);
+    ```
+
+    ## Checking video state
+
+    ```js
+    console.log(bc.isVideoMuted());
+    // true
+    ```
+
+    ## Stopping video tracks
+
+    Stop only the video track without stopping audio.
+
+    ```js
+    bc.stopTrack(localStream, "video");
+    ```
+
+    ## Stopping the full stream
+
+    Stop all tracks in a stream and receive a callback when complete.
+
+    ```js
+    bc.stopStream(localStream, stoppedStream => {
+      console.log("Stream stopped:", stoppedStream);
+    });
+    ```
+
+    ## Updating stream constraints
+
+    Modify an active stream's constraints — for example, to change the frame rate or resolution — without starting a new stream.
+
+    ```js
+    bc.updateStream(
+      localStream,
+      {
+        video: {
+          frameRate: { min: 5, ideal: 10, max: 15 }
+        }
+      },
+      updatedStream => console.log(updatedStream),
+      error => console.log(error)
+    );
+    ```
+
+    ## Setting track descriptions
+
+    Attach a human-readable label to an audio or video track. The description is available on the remote side.
+
+    ```js
+    bc.setTrackDescription(localStream, "video", "Front Camera");
+
+    console.log(localStream.videoDesc);
+    // "Front Camera"
+    ```
+
+    ## Merging streams
+
+    Override all tracks of a target stream with tracks from another stream. Returns the updated target stream.
+
+    ```js
+    bc.mergeStream(newStream, localStream);
+    ```
+
+    Pass `true` as the third argument to stop the overridden tracks after merging.
+
+    ```js
+    bc.mergeStream(newStream, localStream, true);
+    ```
+  </Tab>
+</Tabs>
+
+## Quick reference
+
+### Audio
+
+| Method | Description |
+|---|---|
+| `bc.muteSound(stream, mute)` | Mute/unmute audio output for a stream |
+| `bc.isSoundMuted(stream)` | Check if a stream's audio output is muted |
+| `bc.muteAllSounds(mute)` | Mute/unmute all incoming streams |
+| `bc.isAllSoundsMuted()` | Check if all sounds are muted |
+| `bc.muteMicrophone(mute)` | Mute/unmute local microphone input |
+| `bc.isMicrophoneMuted()` | Check if microphone is muted |
+| `bc.allowMonitorAudioActivity()` | Unlock AudioContext (call on user gesture) |
+| `bc.monitorAudioActivity(stream, cb)` | Monitor audio level 0–100% |
+| `bc.stopTrack(stream, "audio")` | Stop the audio track |
+
+### Video
+
+| Method | Description |
+|---|---|
+| `bc.muteVideo(stream, mute)` | Mute/unmute video input for a stream |
+| `bc.isVideoMuted()` | Check if video is muted |
+| `bc.toggleVideo(stream)` | Add/remove video track from active calls |
+| `bc.stopTrack(stream, "video")` | Stop the video track |
+| `bc.stopStream(stream, callback)` | Stop all tracks in a stream |
+| `bc.updateStream(stream, constraints, success, error)` | Update stream constraints |
+| `bc.setTrackDescription(stream, kind, description)` | Label an audio or video track |
+| `bc.mergeStream(newStream, localStream)` | Override tracks from one stream into another |

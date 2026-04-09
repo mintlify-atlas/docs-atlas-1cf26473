@@ -1,0 +1,167 @@
+---
+title: "Screen Sharing"
+description: "Share your screen or an application window with participants"
+---
+
+## Checking browser support
+
+Before showing screen-sharing UI, verify the browser supports the feature.
+
+```js
+console.log(bc.isScreenSharingCompatible());
+// true
+```
+
+<Note>
+  Screen sharing support varies by browser. It is supported in Firefox 52+, Chrome 69+, Edge 79+, and Opera 56+. Safari 11+ has limited support. Always check `bc.isScreenSharingCompatible()` at runtime before offering screen sharing to users.
+</Note>
+
+## Starting a screen share
+
+<Steps>
+  <Step title="Check compatibility">
+    Gate the feature behind a compatibility check so unsupported browsers receive a graceful fallback.
+
+    ```js
+    if (!bc.isScreenSharingCompatible()) {
+      console.error("Screen sharing is not supported in this browser.");
+      return;
+    }
+    ```
+  </Step>
+
+  <Step title="Request the screen stream">
+    Pass the string `"screen-sharing"` as the constraints argument to `bc.startStream()`. To control the frame rate, append it after a colon: `"screen-sharing:framerate"`.
+
+    ```js
+    // Default frame rate
+    bc.startStream("screen-sharing", screenStream => {
+      console.log(screenStream);
+    }, error => {
+      console.error(error);
+    });
+
+    // With explicit frame rate
+    bc.startStream("screen-sharing:application:12", screenStream => {
+      console.log(screenStream);
+    });
+    ```
+
+    <Warning>
+      Your page must be served over **HTTPS** to request any media stream, including screen sharing.
+    </Warning>
+  </Step>
+
+  <Step title="Attach the stream locally">
+    Render a preview of the screen share in your own UI using `bc.attachStream()`.
+
+    ```js
+    bc.startStream("screen-sharing", screenStream => {
+      bc.attachStream(screenStream, document.getElementById("screen-preview"));
+    }, error => {
+      console.error(error);
+    });
+    ```
+  </Step>
+
+  <Step title="Add the stream to an active call">
+    Use `bc.updateCall()` with the `add` action to send the screen stream to a remote participant alongside an existing call.
+
+    ```js
+    bc.updateCall("user-1", "myConferenceRoom", {
+      stream: { add: screenStream }
+    });
+    ```
+  </Step>
+</Steps>
+
+## Removing a screen share
+
+Stop sending the screen share stream by using the `remove` action in `bc.updateCall()`.
+
+```js
+bc.updateCall("user-1", "myConferenceRoom", {
+  stream: { remove: screenStream }
+});
+```
+
+Then stop the stream's tracks to turn off the OS-level recording indicator.
+
+```js
+bc.stopStream(screenStream, stoppedStream => {
+  console.log("Screen stream stopped");
+});
+```
+
+## Cloning a stream for multiple uses
+
+If you need to send the same screen stream to multiple participants or use it in multiple contexts, clone it first with `bc.cloneStream()`. Each clone is an independent `MediaStream` object.
+
+```js
+var clonedScreen = bc.cloneStream(screenStream);
+```
+
+<Tip>
+  Cloning is useful when you want to display a local preview and also send the stream to remote participants without sharing the exact same object reference.
+</Tip>
+
+## Adding a track description
+
+Set a human-readable label on the screen share's video track so remote participants can identify it.
+
+```js
+bc.setTrackDescription(screenStream, "video", "Screen Share");
+
+console.log(screenStream.videoDesc);
+// "Screen Share"
+```
+
+The description is available on the remote side, allowing you to label the incoming stream in your UI.
+
+## Complete screen sharing example
+
+```js
+let screenStream;
+
+document.getElementById("start-screen-share").addEventListener("click", () => {
+  if (!bc.isScreenSharingCompatible()) {
+    alert("Screen sharing is not supported in your browser.");
+    return;
+  }
+
+  bc.startStream(
+    "screen-sharing",
+    stream => {
+      screenStream = stream;
+
+      // Label the track for remote participants
+      bc.setTrackDescription(screenStream, "video", "Screen Share");
+
+      // Show local preview
+      bc.attachStream(screenStream, document.getElementById("screen-preview"));
+
+      // Add to the active call
+      bc.updateCall("user-1", "myConferenceRoom", {
+        stream: { add: screenStream }
+      });
+    },
+    error => {
+      console.error("Screen share failed:", error);
+    }
+  );
+});
+
+document.getElementById("stop-screen-share").addEventListener("click", () => {
+  if (!screenStream) return;
+
+  // Remove from the call
+  bc.updateCall("user-1", "myConferenceRoom", {
+    stream: { remove: screenStream }
+  });
+
+  // Stop the local tracks
+  bc.stopStream(screenStream, () => {
+    screenStream = null;
+  });
+});
+```

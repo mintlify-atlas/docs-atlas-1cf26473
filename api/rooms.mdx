@@ -1,0 +1,172 @@
+---
+title: "Rooms"
+description: "Join, quit, and manage conference rooms"
+---
+
+## bc.joinRoom(name [, capacity])
+
+Join a conference room. If the room does not exist, it is created. The maximum number of participants can be limited by setting `capacity` when the first user joins.
+
+<ParamField path="name" type="string" required>
+  Room name to join or create.
+</ParamField>
+
+<ParamField path="capacity" type="number">
+  Maximum number of participants. Only applied when the first user joins the room.
+</ParamField>
+
+```js
+bc.joinRoom("myConferenceRoom", 4);
+```
+
+**Events**
+
+| Event | Triggered on | Payload |
+|---|---|---|
+| `joinedRoom` | Caller | `{ room, members[] }` |
+| `joinRoomError` | Caller | `{ code, reason }` |
+| `peerJoinedRoom` | All other room members | `{ room, name, pid }` |
+
+The `joinedRoom` payload includes all members already present in the room at the time of joining:
+
+```js
+bc.signaling.bind("joinedRoom", (data) => {
+  console.log(data);
+});
+
+// {
+//   "room": "myConferenceRoom",
+//   "members": [
+//     { "id": "aVlxUi", "name": "Jane Doe" }
+//   ]
+// }
+```
+
+The `joinRoomError` payload:
+
+```js
+bc.signaling.bind("joinRoomError", (error) => {
+  console.log(error);
+});
+
+// { "code": "xxx", "reason": "..." }
+```
+
+---
+
+## bc.quitRoom(name)
+
+Quit a conference room.
+
+<ParamField path="name" type="string" required>
+  Room name to quit.
+</ParamField>
+
+```js
+bc.quitRoom("myConferenceRoom");
+```
+
+**Events**
+
+| Event | Triggered on | Payload |
+|---|---|---|
+| `quittedRoom` | Caller | `{ room }` |
+| `quitRoomError` | Caller | `{ code, reason }` |
+| `peerQuittedRoom` | All other room members | `{ room, pid }` |
+
+```js
+bc.signaling.bind("quittedRoom", (data) => {
+  console.log(data);
+  // { "room": "myConferenceRoom" }
+});
+```
+
+---
+
+## bc.getRoomMembers(room)
+
+Return all members currently present in a room.
+
+<ParamField path="room" type="string" required>
+  Room name.
+</ParamField>
+
+Returns an `Array` of member objects.
+
+<ResponseField name="id" type="string">
+  Unique peer identifier.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Display name of the peer.
+</ResponseField>
+
+```js
+console.log(bc.getRoomMembers("myConferenceRoom"));
+
+// [ { "id": "St9d9JU7", "name": "Jane Smith" }, ... ]
+```
+
+---
+
+## bc.getRemoteStreams(room)
+
+Return all remote streams active in a room.
+
+<ParamField path="room" type="string" required>
+  Room name.
+</ParamField>
+
+Returns an `Object` with userid/`MediaStream` pairs.
+
+```js
+console.log(bc.getRemoteStreams("myConferenceRoom"));
+
+// { "St9d9JU7": MediaStream, ... }
+```
+
+---
+
+## bc.getLocalStreams()
+
+Return all local streams.
+
+Returns a `MediaStream` array.
+
+```js
+console.log(bc.getLocalStreams());
+
+// [ MediaStream, MediaStream, ... ]
+```
+
+---
+
+## bc.getLocalTracks()
+
+Return all tracks being sent to remote peers.
+
+Returns an `Object` with userid/`MediaStreamTrack[]` pairs.
+
+```js
+console.log(bc.getLocalTracks());
+
+// { "St9d9JU7": [ MediaStreamTrack, MediaStreamTrack ] }
+```
+
+---
+
+## bc.getRemoteTracks(room)
+
+Return all tracks received from remote peers in a room.
+
+<ParamField path="room" type="string" required>
+  Room name.
+</ParamField>
+
+Returns an `Object` with userid/`MediaStreamTrack[]` pairs.
+
+```js
+console.log(bc.getRemoteTracks("myConferenceRoom"));
+
+// { "St9d9JU7": [ MediaStreamTrack, MediaStreamTrack ] }
+```

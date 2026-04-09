@@ -1,0 +1,272 @@
+---
+title: "File Transfers"
+description: "Send and receive files peer-to-peer between participants"
+---
+
+<Note>
+  File transfers use WebRTC data channels internally. No file data passes through the signaling server — bytes are streamed directly between peers.
+</Note>
+
+## Methods
+
+### bc.sendFile(userid, room, path)
+
+Initiate a file transfer to a remote participant.
+
+```js
+bc.sendFile("user-1", "myConferenceRoom", "file://...");
+```
+
+<ParamField path="userid" type="string" required>
+  The ID of the remote user to send the file to.
+</ParamField>
+
+<ParamField path="room" type="string" required>
+  The room name the transfer is scoped to. If the sender has not already joined, they are automatically added and `joinedRoom` fires first.
+</ParamField>
+
+<ParamField path="path" type="string" required>
+  The file path to send (e.g. `"file://..."`).
+</ParamField>
+
+**Events**
+
+| Event | Side | Description |
+|---|---|---|
+| `fileTransferWaiting` | Sender | Transfer has been initiated and is waiting for recipient acceptance |
+| `newFileTransfer` | Recipient | A file transfer request has arrived |
+| `callFailed` | Both | The connection could not be established |
+
+---
+
+### bc.getFileTransferts(room)
+
+Return all active file transfers in a room as a map of user ID to `FileTransfert` object.
+
+```js
+const transfers = bc.getFileTransferts("myConferenceRoom");
+
+// { "St9d9JU7": FileTransfert, ... }
+```
+
+<ParamField path="room" type="string" required>
+  The room name to retrieve file transfers for.
+</ParamField>
+
+**Returns** — `Object` with `userid` / `FileTransfert` pairs.
+
+---
+
+## Events
+
+Bind file transfer events with `bc.files.bind`:
+
+```js
+const ref = bc.files.bind("newFileTransfer", (channel, pid, file, answer) => {
+  // ...
+});
+
+// Unbind by reference or event name
+bc.files.unbind(ref);
+bc.files.unbind("newFileTransfer");
+```
+
+### fileTransferWaiting
+
+Fired on the **sender** side immediately after calling `bc.sendFile()`. The transfer is pending recipient acceptance.
+
+<ResponseField name="channel" type="DataChannel">
+  The underlying data channel object used for this transfer.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The recipient's user ID.
+</ResponseField>
+
+<ResponseField name="file" type="object">
+  <Expandable title="properties">
+    <ResponseField name="id" type="string">
+      Unique identifier for this file transfer.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      The file's name (e.g. `"my_file.pdf"`).
+    </ResponseField>
+    <ResponseField name="size" type="string">
+      Human-readable file size (e.g. `"55.05 KB"`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### newFileTransfer
+
+Fired on the **recipient** side when an incoming file transfer request arrives.
+
+<ResponseField name="channel" type="DataChannel">
+  The underlying data channel object used for this transfer.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The sender's user ID.
+</ResponseField>
+
+<ResponseField name="file" type="object">
+  <Expandable title="properties">
+    <ResponseField name="id" type="string">
+      Unique identifier for this file transfer.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      The file's name (e.g. `"my_file.pdf"`).
+    </ResponseField>
+    <ResponseField name="size" type="string">
+      Human-readable file size (e.g. `"55.05 KB"`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="answer" type="object">
+  <Expandable title="properties">
+    <ResponseField name="ok" type="function">
+      Call to accept the file transfer and begin receiving.
+    </ResponseField>
+    <ResponseField name="cancel" type="function">
+      Call to reject the file transfer. Triggers `fileTransferAborted` on both sides.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### fileTransferProgress
+
+Fired periodically on **both sides** while a transfer is in progress.
+
+<ResponseField name="id" type="string">
+  The file transfer ID.
+</ResponseField>
+
+<ResponseField name="progression" type="number">
+  Transfer completion as a percentage (0–100).
+</ResponseField>
+
+### fileTransferBitrate
+
+Fired periodically on **both sides** alongside `fileTransferProgress`, reporting the current transfer speed.
+
+<ResponseField name="id" type="string">
+  The file transfer ID.
+</ResponseField>
+
+<ResponseField name="progression" type="string">
+  Current transfer speed as a human-readable string.
+</ResponseField>
+
+### fileTransferAborted
+
+Fired on **both sides** when the recipient calls `answer.cancel()`.
+
+<ResponseField name="id" type="string">
+  The ID of the aborted file transfer.
+</ResponseField>
+
+### fileSent
+
+Fired on the **sender** side when the transfer completes successfully.
+
+<ResponseField name="id" type="string">
+  The ID of the completed file transfer.
+</ResponseField>
+
+### fileReceived
+
+Fired on the **recipient** side when the transfer completes successfully. Use `file.url` to trigger a download.
+
+<ResponseField name="id" type="string">
+  The ID of the completed file transfer.
+</ResponseField>
+
+<ResponseField name="file" type="object">
+  <Expandable title="properties">
+    <ResponseField name="id" type="string">
+      The file transfer ID.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      The file's name.
+    </ResponseField>
+    <ResponseField name="url" type="string">
+      A download URL for the received file. Use this to trigger a download or display the file.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## File transfer lifecycle
+
+<Steps>
+  <Step title="Sender initiates the transfer">
+    Call `bc.sendFile()` with the recipient's user ID, the room name, and the local file path.
+
+    ```js
+    bc.sendFile("user-1", "myConferenceRoom", "file://...");
+    ```
+  </Step>
+
+  <Step title="Sender waits for acceptance">
+    Listen for `fileTransferWaiting` to confirm the transfer request was sent. Update your UI to show a pending state.
+
+    ```js
+    bc.files.bind("fileTransferWaiting", (channel, pid, file) => {
+      console.log(`Waiting for ${pid} to accept "${file.name}" (${file.size})`);
+    });
+    ```
+  </Step>
+
+  <Step title="Recipient accepts the transfer">
+    Listen for `newFileTransfer` and call `answer.ok()` to accept (or `answer.cancel()` to decline).
+
+    ```js
+    bc.files.bind("newFileTransfer", (channel, pid, file, answer) => {
+      console.log(`Incoming file "${file.name}" (${file.size}) from ${pid}`);
+
+      // Accept the transfer
+      answer.ok();
+
+      // Or decline it
+      // answer.cancel();
+    });
+    ```
+  </Step>
+
+  <Step title="Both sides track progress">
+    Once the recipient has accepted, `fileTransferProgress` and `fileTransferBitrate` fire periodically on both sides.
+
+    ```js
+    bc.files.bind("fileTransferProgress", (id, progression) => {
+      console.log(`Transfer ${id}: ${progression}% complete`);
+    });
+
+    bc.files.bind("fileTransferBitrate", (id, progression) => {
+      console.log(`Transfer ${id} speed: ${progression}`);
+    });
+    ```
+  </Step>
+
+  <Step title="Recipient downloads the file">
+    When the transfer finishes, `fileReceived` fires on the recipient side with a `file.url` download link.
+
+    ```js
+    bc.files.bind("fileReceived", (id, file) => {
+      console.log(`Received "${file.name}"`);
+
+      // Trigger a browser download
+      const a = document.createElement("a");
+      a.href = file.url;
+      a.download = file.name;
+      a.click();
+    });
+
+    // On the sender side
+    bc.files.bind("fileSent", (id) => {
+      console.log(`File ${id} sent successfully`);
+    });
+    ```
+  </Step>
+</Steps>

@@ -1,0 +1,219 @@
+---
+title: "Stream Events"
+description: "Events emitted when media streams change"
+---
+
+Stream events notify your application when remote media streams and tracks are added, updated, or removed during a call. They also report connection statistics and device changes.
+
+## Subscribing and unsubscribing
+
+Use `bc.streams.bind()` and `bc.streams.unbind()` — the same pattern as signaling events. `bc.streams.bind()` returns a handler reference you can pass to `bc.streams.unbind()` to remove that specific handler, or pass the event name to remove all handlers for that event.
+
+```js
+const ref = bc.streams.bind("streamAdded", (stream, pid) => {
+  bc.attachStream(stream, document.getElementById("remote-video"));
+});
+
+// Remove this specific handler:
+bc.streams.unbind(ref);
+
+// Or remove all handlers for an event:
+bc.streams.unbind("streamAdded");
+```
+
+---
+
+## Stream lifecycle events
+
+### `streamAdded`
+
+Triggered when a new remote stream becomes available. Related to `bc.call()` and `bc.updateCall()`.
+
+<ResponseField name="stream" type="MediaStream">
+  The remote media stream that is now available.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+---
+
+### `streamUpdated`
+
+Triggered when an existing remote stream has been updated. Related to `bc.call()` and `bc.updateCall()`.
+
+<ResponseField name="stream" type="MediaStream">
+  The updated remote media stream.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+---
+
+### `streamClosed`
+
+Triggered when a remote stream has been closed. Related to `bc.endCall()` and `bc.endCalls()`.
+
+<ResponseField name="stream" type="MediaStream">
+  The remote media stream that was closed.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+---
+
+## Track events
+
+### `trackAdded`
+
+Triggered when a new audio or video track has been added to a remote stream. Related to `bc.call()` and `bc.updateCall()`.
+
+<ResponseField name="track" type="MediaStreamTrack">
+  The new remote audio or video track.
+</ResponseField>
+
+<ResponseField name="stream" type="MediaStream">
+  The remote stream the track was added to.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+---
+
+### `trackRemoved`
+
+Triggered when an audio or video track has been removed from a remote stream. Related to `bc.call()` and `bc.updateCall()`.
+
+<ResponseField name="track" type="MediaStreamTrack">
+  The remote audio or video track that was removed.
+</ResponseField>
+
+<ResponseField name="stream" type="MediaStream">
+  The remote stream the track was removed from.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+---
+
+## Mute and stats events
+
+### `streamMuteChange`
+
+Triggered on the remote side when a participant mutes or unmutes their video. Related to `bc.muteVideo()` and `bc.toggleVideo()`.
+
+<ResponseField name="status" type="string">
+  The current video mute status.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+---
+
+### `streamStatsUpdated`
+
+Triggered periodically with updated connection statistics for a call. The interval is controlled by the `statsInterval` option passed to `bc.init()` (default: 4 seconds). Set `statsInterval` to `0` to disable stats.
+
+<ResponseField name="stats" type="object">
+  Connection statistics for the call.
+
+  <Expandable title="stats properties">
+    <ResponseField name="send" type="object">
+      Statistics for data being sent to the remote peer.
+    </ResponseField>
+
+    <ResponseField name="recv" type="object">
+      Statistics for data received from the remote peer.
+    </ResponseField>
+
+    <ResponseField name="transport" type="object">
+      Transport layer information.
+    </ResponseField>
+
+    <ResponseField name="candidates" type="object">
+      ICE candidate information used for the connection.
+    </ResponseField>
+
+    <ResponseField name="client" type="object">
+      Browser and device information about the remote peer.
+    </ResponseField>
+
+    <ResponseField name="cpuPressure" type="string">
+      The CPU stress level reported by the browser: `"nominal"`, `"fair"`, `"serious"`, or `"critical"`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+<ResponseField name="room" type="string">
+  The room name the call belongs to.
+</ResponseField>
+
+---
+
+### `devicesUpdated`
+
+Triggered when the list of available audio input, video input, or output devices changes (e.g., a USB webcam is plugged in or removed).
+
+No payload. Call `bc.getMediaSources()` inside the handler to retrieve the updated device list.
+
+```js
+bc.streams.bind("devicesUpdated", () => {
+  bc.getMediaSources((devices) => {
+    console.log("Updated device list:", devices);
+  });
+});
+```
+
+---
+
+## Complete example
+
+The following example sets up handlers for all critical stream events needed for a video call.
+
+```js
+// Attach a new remote stream to the UI
+bc.streams.bind("streamAdded", (stream, pid) => {
+  const container = document.getElementById("remote-" + pid);
+  bc.attachStream(stream, container);
+});
+
+// Refresh the UI when a stream is updated
+bc.streams.bind("streamUpdated", (stream, pid) => {
+  bc.reattachStream(stream);
+});
+
+// Remove the remote video element when the stream closes
+bc.streams.bind("streamClosed", (stream, pid) => {
+  const container = document.getElementById("remote-" + pid);
+  bc.detachStream(stream);
+  container.remove();
+});
+
+// Show a mute indicator when a peer mutes their camera
+bc.streams.bind("streamMuteChange", (status, pid) => {
+  const indicator = document.getElementById("mute-" + pid);
+  indicator.hidden = status !== "muted";
+});
+
+// Log connection quality stats
+bc.streams.bind("streamStatsUpdated", (stats, pid, room) => {
+  if (stats.cpuPressure === "serious" || stats.cpuPressure === "critical") {
+    console.warn("High CPU pressure for peer", pid, ":", stats.cpuPressure);
+  }
+});
+```

@@ -1,0 +1,92 @@
+---
+title: "Browser support"
+description: "Supported browsers and how to detect compatibility at runtime."
+keywords: ["browser support", "compatibility", "WebRTC", "Firefox", "Chrome", "Safari", "Edge", "Opera"]
+---
+
+Bistri Conference JS requires a browser with WebRTC support. The following browsers are officially supported.
+
+## Supported browsers
+
+| Browser | Minimum version |
+|---------|----------------|
+| Firefox | 52+            |
+| Chrome  | 69+            |
+| Safari  | 11+            |
+| Edge    | 79+            |
+| Opera   | 56+            |
+
+<Note>
+  Media access (camera, microphone) requires your page to be served over **HTTPS**. Browsers block `getUserMedia` calls on non-secure origins, even on supported versions.
+</Note>
+
+## Checking compatibility at runtime
+
+### `bc.isCompatible()`
+
+Call `bc.isCompatible()` before initializing the library to verify the current browser meets the minimum requirements. Returns a `Boolean`.
+
+```javascript
+if (bc.isCompatible()) {
+  bc.init({ appId: "your-app-id", appKey: "your-app-key", userName: "Jane Doe" });
+} else {
+  // Inform the user their browser is not supported
+  document.getElementById("browser-warning").hidden = false;
+}
+```
+
+<Tip>
+  Check compatibility before calling `bc.init()` and display a clear message when the browser is unsupported. Attempting to use the library on an incompatible browser will produce errors.
+</Tip>
+
+### `bc.isScreenSharingCompatible()`
+
+Screen sharing has broader version requirements than basic audio/video. Use `bc.isScreenSharingCompatible()` to check before offering the feature. Returns a `Boolean`.
+
+```javascript
+const shareButton = document.getElementById("share-screen");
+
+if (bc.isScreenSharingCompatible()) {
+  shareButton.hidden = false;
+} else {
+  shareButton.hidden = true;
+}
+```
+
+## Getting browser and OS details
+
+### `bc.getClient()`
+
+Returns an `Object` with the user's browser name and version, rendering engine, operating system, device, and CPU architecture. Useful for logging, diagnostics, or conditional feature flags.
+
+```javascript
+console.log(bc.getClient());
+
+// {
+//   browser: { name: "Chrome", version: "83.0.4103.106", major: "83" },
+//   cpu:     { architecture: undefined },
+//   device:  { vendor: undefined, model: undefined, type: undefined },
+//   engine:  { name: "Blink", version: "83.0.4103.106" },
+//   os:      { name: "Mac OS", version: "10.13.6" }
+// }
+```
+
+## Example: compatibility check before init
+
+The following pattern is recommended for production use — check compatibility, optionally inspect client details for debugging, then initialize:
+
+```javascript
+if (!bc.isCompatible()) {
+  const client = bc.getClient();
+  console.warn(
+    `Unsupported browser: ${client.browser.name} ${client.browser.version} on ${client.os.name}`
+  );
+  // Display an unsupported browser message to the user
+} else {
+  bc.init({
+    appId: "your-app-id",
+    appKey: "your-app-key",
+    userName: "Jane Doe"
+  });
+}
+```

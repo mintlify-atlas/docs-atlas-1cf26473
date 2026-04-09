@@ -1,0 +1,346 @@
+---
+title: "Signaling Events"
+description: "Events emitted by the Bistri signaling connection"
+---
+
+The signaling event system lets you subscribe to connection, room, and call lifecycle events. Use `bc.signaling.bind()` to attach a handler and `bc.signaling.unbind()` to remove it.
+
+## Subscribing and unsubscribing
+
+`bc.signaling.bind(event, handler)` returns a handler reference you can use to remove that specific handler later. You can also unsubscribe all handlers for an event by passing the event name to `bc.signaling.unbind()`.
+
+```js
+const ref = bc.signaling.bind("connected", (session) => {
+  console.log("Connected as:", session.id);
+});
+
+// Later, to remove this specific handler:
+bc.signaling.unbind(ref);
+
+// Or remove all handlers for an event:
+bc.signaling.unbind("connected");
+```
+
+---
+
+## Connection events
+
+### `error`
+
+Triggered when a global error occurs.
+
+<ResponseField name="code" type="string">
+  Error code identifying the type of error.
+</ResponseField>
+
+<ResponseField name="text" type="string">
+  Human-readable description of the error.
+</ResponseField>
+
+---
+
+### `connected`
+
+Triggered when the client successfully connects to the signaling server. Related to `bc.connect()`.
+
+<ResponseField name="id" type="string">
+  The user's session ID assigned by the signaling server.
+</ResponseField>
+
+---
+
+### `disconnected`
+
+Triggered when the client is gracefully disconnected. Related to `bc.disconnect()`.
+
+No payload.
+
+---
+
+### `connectionResumed`
+
+Triggered when the client reconnects after a disconnection.
+
+No payload.
+
+---
+
+### `connectionError`
+
+Triggered when the connection to the signaling server is lost.
+
+<ResponseField name="code" type="string">
+  Error code identifying the connection failure type.
+</ResponseField>
+
+<ResponseField name="reason" type="string">
+  Human-readable description of why the connection was lost.
+</ResponseField>
+
+---
+
+## Room events
+
+### `joinedRoom`
+
+Triggered when the user has successfully joined a room. Related to `bc.joinRoom()`.
+
+<ResponseField name="room" type="string">
+  The name of the room that was joined.
+</ResponseField>
+
+<ResponseField name="members" type="object[]">
+  Array of users already present in the room when you joined.
+
+  <Expandable title="member properties">
+    <ResponseField name="id" type="string">
+      The remote peer's session ID.
+    </ResponseField>
+
+    <ResponseField name="name" type="string">
+      The remote user's display name.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### `joinRoomError`
+
+Triggered when an error occurs while joining a room. Related to `bc.joinRoom()`.
+
+<ResponseField name="code" type="string">
+  Error code identifying the failure reason.
+</ResponseField>
+
+<ResponseField name="reason" type="string">
+  Human-readable description of why the join failed.
+</ResponseField>
+
+---
+
+### `quittedRoom`
+
+Triggered when the user has left a room. Related to `bc.quitRoom()`.
+
+<ResponseField name="room" type="string">
+  The name of the room that was left.
+</ResponseField>
+
+---
+
+### `quitRoomError`
+
+Triggered when an error occurs while leaving a room. Related to `bc.quitRoom()`.
+
+<ResponseField name="code" type="string">
+  Error code identifying the failure reason.
+</ResponseField>
+
+<ResponseField name="reason" type="string">
+  Human-readable description of why the quit failed.
+</ResponseField>
+
+---
+
+### `peerJoinedRoom`
+
+Triggered on all existing room members when a new participant joins the room.
+
+<ResponseField name="room" type="string">
+  The name of the room the peer joined.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The joining peer's display name.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The joining peer's session ID.
+</ResponseField>
+
+---
+
+### `peerQuittedRoom`
+
+Triggered on all remaining room members when a participant leaves the room.
+
+<ResponseField name="room" type="string">
+  The name of the room the peer left.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The leaving peer's session ID.
+</ResponseField>
+
+---
+
+### `customSignal`
+
+Triggered when a custom signal is received from a remote participant. Related to `bc.sendCustomSignal()`.
+
+<ResponseField name="data" type="object">
+  The custom data payload sent by the remote participant. Shape is defined by your application.
+</ResponseField>
+
+---
+
+## Call events
+
+### `incomingRequest`
+
+Triggered when a remote user invites you to join a room (when the callee is not yet in the room). Related to `bc.call()` and `bc.openDataChannel()`.
+
+<ResponseField name="room" type="string">
+  The room name the remote user is inviting you to join.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+<ResponseField name="event" type="string">
+  The type of request: `"call"` or `"datachannel"`.
+</ResponseField>
+
+---
+
+### `incomingCall`
+
+Triggered when a new call or data channel request is received and the `autoAcceptCall` option has been set to `false`. Related to `bc.call()` and `bc.openDataChannel()`.
+
+<ResponseField name="type" type="string">
+  Call type: `"media"` or `"datachannel"`.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+<ResponseField name="room" type="string">
+  The room name where the call is taking place.
+</ResponseField>
+
+<ResponseField name="options" type="object">
+  The call options sent by the caller.
+</ResponseField>
+
+<ResponseField name="client" type="object">
+  Browser and device information about the requester.
+</ResponseField>
+
+<ResponseField name="sendonly" type="boolean">
+  When `true`, the call is unidirectional — no stream is expected to be sent back.
+</ResponseField>
+
+<ResponseField name="accept" type="function">
+  Call this function to accept the incoming call or data channel request.
+</ResponseField>
+
+<ResponseField name="reject" type="function">
+  Call this function to reject the incoming call or data channel request.
+</ResponseField>
+
+```js
+bc.signaling.bind("incomingCall", (call) => {
+  if (userWantsToAccept) {
+    call.accept();
+  } else {
+    call.reject();
+  }
+});
+```
+
+---
+
+### `callRejected`
+
+Triggered when a remote user rejects an incoming call or data channel request. Related to `call.reject()`.
+
+<ResponseField name="pid" type="string">
+  The peer ID of the user who rejected the call.
+</ResponseField>
+
+<ResponseField name="room" type="string">
+  The room name where the call was rejected.
+</ResponseField>
+
+---
+
+### `callFailed`
+
+Triggered when a connection fails to be established between two participants. Related to `bc.call()`, `bc.openDataChannel()`, and `bc.sendFile()`.
+
+<ResponseField name="room" type="string">
+  The room name where the failure occurred.
+</ResponseField>
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  A description of the failure.
+</ResponseField>
+
+<ResponseField name="trace" type="array">
+  An array of peer connection log entries for debugging.
+</ResponseField>
+
+<ResponseField name="client" type="object">
+  Browser and OS information about the remote participant.
+
+  <Expandable title="client properties">
+    <ResponseField name="name" type="string">
+      Browser name (e.g., `"chrome"`).
+    </ResponseField>
+
+    <ResponseField name="version" type="string">
+      Browser version (e.g., `"83"`).
+    </ResponseField>
+
+    <ResponseField name="vendor" type="string">
+      Browser vendor (e.g., `"google inc."`).
+    </ResponseField>
+
+    <ResponseField name="os" type="string">
+      Operating system name (e.g., `"macos"`).
+    </ResponseField>
+
+    <ResponseField name="osversion" type="string">
+      Operating system version (e.g., `"10.13.6"`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### `callEnded`
+
+Triggered when a call or data channel ends. Related to `bc.endCall()` and `bc.endCalls()`.
+
+<ResponseField name="pid" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+<ResponseField name="room" type="string">
+  The room name where the call ended.
+</ResponseField>
+
+---
+
+### `presence` <sup>deprecated</sup>
+
+Triggered when a presence status is received from a remote peer. Related to `bc.getPresence()`.
+
+<Note>
+  `getPresence()` and `setPresence()` are deprecated. Avoid using this event in new applications.
+</Note>
+
+<ResponseField name="id" type="string">
+  The remote peer's session ID.
+</ResponseField>
+
+<ResponseField name="presence" type="string">
+  The presence status of the remote peer: `"online"`, `"away"`, `"busy"`, or `"offline"`.
+</ResponseField>

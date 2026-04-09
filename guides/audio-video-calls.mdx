@@ -1,0 +1,239 @@
+---
+title: "Audio & Video Calls"
+description: "Start, update, and end audio/video calls with participants"
+---
+
+## Getting a media stream
+
+Before starting a call, you need to acquire a local media stream using `bc.startStream()`. Pass a constraints object describing the audio and video requirements, along with success and error callbacks.
+
+```js
+bc.startStream(
+  {
+    audio: true,
+    video: {
+      width: { min: 1024, ideal: 1280, max: 1920 },
+      height: { min: 576, ideal: 720, max: 1080 }
+    }
+  },
+  newStream => console.log(newStream),
+  error => console.log(error)
+);
+```
+
+<Warning>
+  Your page must be loaded over **HTTPS** in order to request access to the camera or microphone.
+</Warning>
+
+Possible errors passed to the error callback:
+
+- `NotFoundError` — requested audio/video device not found
+- `NotReadableError` — device is unavailable or in use by another application
+- `OverconstrainedError` — the requested constraints cannot be fulfilled
+- `NotAllowedError` — the user denied permission
+
+## Attaching a stream to the DOM
+
+Use `bc.attachStream()` to render a stream in the browser. Pass the stream, a target DOM node, and an optional options object.
+
+```js
+bc.attachStream(stream, document.body, { mirror: true });
+```
+
+Options:
+
+- `mirror` — flip video horizontally, like a mirror (default: `false`)
+- `controls` — display audio/video controls (default: `false`)
+- `fullscreen` — toggle fullscreen on click (default: `false`)
+
+## Call setup flow
+
+<Steps>
+  <Step title="Get a local stream">
+    Call `bc.startStream()` with your constraints to capture camera and microphone input.
+
+    ```js
+    bc.startStream(
+      { audio: true, video: true },
+      localStream => {
+        bc.attachStream(localStream, document.getElementById("local-video"), { mirror: true });
+      },
+      error => console.error(error)
+    );
+    ```
+  </Step>
+
+  <Step title="Start the call">
+    Call `bc.call()` with the remote user's ID, the room name, and the stream(s) to send. You can pass multiple streams — for example, a camera feed and a screen share simultaneously.
+
+    ```js
+    bc.call("user-1", "myConferenceRoom", { stream: localStream });
+
+    // With multiple streams:
+    bc.call("user-1", "myConferenceRoom", { stream: [localStream, screenStream] });
+    ```
+
+    If you have not joined the room yet, it is created automatically and `joinedRoom` fires.
+  </Step>
+
+  <Step title="Render the remote stream">
+    Listen for the `streamAdded` event to receive the remote participant's stream, then attach it to the DOM.
+
+    ```js
+    bc.streams.bind("streamAdded", (stream, pid) => {
+      const container = document.getElementById("remote-video");
+      bc.attachStream(stream, container);
+    });
+    ```
+  </Step>
+
+  <Step title="Clean up on hang-up">
+    When either side ends the call, `streamClosed` fires. Remove the remote video element in this handler.
+
+    ```js
+    bc.streams.bind("streamClosed", (stream, pid) => {
+      bc.detachStream(stream);
+    });
+    ```
+  </Step>
+</Steps>
+
+## Caller vs callee perspective
+
+<Tabs>
+  <Tab title="Caller">
+    The caller initiates the session with `bc.call()`. What happens next depends on whether the callee is already in the room.
+
+    - **Callee is present in the room** — the call is processed immediately and `streamAdded` fires on both sides when the remote stream arrives.
+    - **Callee is not present** — an `incomingRequest` event fires on the callee's side, inviting them to join.
+
+    ```js
+    // Caller side
+    bc.startStream(
+      { audio: true, video: true },
+      localStream => {
+        bc.attachStream(localStream, document.getElementById("local-video"), { mirror: true });
+        bc.call("user-1", "myConferenceRoom", { stream: localStream });
+      },
+      error => console.error(error)
+    );
+
+    bc.streams.bind("streamAdded", (stream, pid) => {
+      bc.attachStream(stream, document.getElementById("remote-video"));
+    });
+
+    bc.signaling.bind("callFailed", (room, pid, message) => {
+      console.error("Call failed:", message);
+    });
+    ```
+  </Tab>
+
+  <Tab title="Callee (auto-accept)">
+    By default, `autoAcceptCall` is `true` and incoming calls are accepted automatically. The callee only needs to handle `streamAdded`.
+
+    ```js
+    // Callee side — autoAcceptCall: true (default)
+    bc.init({
+      appId: "e3bvcx908",
+      appKey: "edhh64ksMpnaCcX8r29uOjH9v35",
+      userName: "Jane Doe"
+    });
+
+    bc.connect();
+
+    bc.streams.bind("streamAdded", (stream, pid) => {
+      bc.attachStream(stream, document.getElementById("remote-video"));
+    });
+    ```
+  </Tab>
+
+  <Tab title="Callee (manual accept)">
+    Set `autoAcceptCall: false` during init to receive an `incomingCall` event with `accept` and `reject` functions.
+
+    ```js
+    bc.init({
+      appId: "e3bvcx908",
+      appKey: "edhh64ksMpnaCcX8r29uOjH9v35",
+      userName: "Jane Doe",
+      autoAcceptCall: false
+    });
+
+    bc.connect();
+
+    bc.signaling.bind("incomingCall", call => {
+      // call.type     — "media" or "datachannel"
+      // call.pid      — remote peer id
+      // call.room     — room name
+      // call.accept() — accept the call
+      // call.reject() — reject the call
+
+      const confirmed = window.confirm(`Incoming call from ${call.pid}. Accept?`);
+      if (confirmed) {
+        call.accept();
+      } else {
+        call.reject();
+      }
+    });
+
+    bc.streams.bind("streamAdded", (stream, pid) => {
+      bc.attachStream(stream, document.getElementById("remote-video"));
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Updating a call
+
+Use `bc.updateCall()` to add, remove, or replace streams in an active call without hanging up.
+
+```js
+// Update an existing stream
+bc.updateCall("user-1", "myConferenceRoom", { stream: { update: localStream } });
+
+// Add a new stream (e.g. screen share)
+bc.updateCall("user-1", "myConferenceRoom", { stream: { add: screenStream } });
+
+// Remove a stream
+bc.updateCall("user-1", "myConferenceRoom", { stream: { remove: screenStream } });
+
+// Copy tracks from one stream to another and update
+bc.updateCall("user-1", "myConferenceRoom", { stream: { copy: [newStream, localStream] } });
+
+// Multiple actions at the same time
+bc.updateCall("user-1", "myConferenceRoom", {
+  stream: [
+    { update: localStream },
+    { add: screenStream }
+  ]
+});
+```
+
+After updating a stream, call `bc.reattachStream()` to refresh its rendering in the DOM.
+
+```js
+bc.reattachStream(stream, { mirror: true });
+```
+
+## Ending a call
+
+```js
+// End a call with a specific user
+bc.endCall("user-1", "myConferenceRoom");
+
+// End all calls in a room
+bc.endCalls("myConferenceRoom");
+```
+
+Both methods trigger `streamClosed` on both sides for each affected call.
+
+## Event reference
+
+| Event | Bus | Description |
+|---|---|---|
+| `streamAdded` | `bc.streams` | Remote stream is available |
+| `streamClosed` | `bc.streams` | Call ended, stream removed |
+| `streamUpdated` | `bc.streams` | Remote stream was updated |
+| `callFailed` | `bc.signaling` | Connection could not be established |
+| `incomingCall` | `bc.signaling` | Incoming call when `autoAcceptCall` is `false` |
+| `callRejected` | `bc.signaling` | Remote peer rejected your call |
+| `incomingRequest` | `bc.signaling` | Remote user invited to join a room |

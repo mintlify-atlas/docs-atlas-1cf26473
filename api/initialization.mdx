@@ -1,0 +1,244 @@
+---
+title: "Initialization"
+description: "Initialize and configure the Bistri Conference JS library"
+---
+
+## bc.init(options)
+
+Initialize the Bistri Conference JS library. Call this before any other method.
+
+Application credentials can be retrieved from your [developer account](https://api.developers.bistri.com/admin/applications).
+
+<Note>
+  Set a referrer filter on your application to prevent your credentials from being used by unauthorized domains. For example: `my.domain.com*` (include the wildcard suffix to match all referrers).
+</Note>
+
+```js
+bc.init({
+  appId: "e3bvcx908",
+  appKey: "edhh64ksMpnaCcX8r29uOjH9v35",
+  userName: "John Doe"
+});
+```
+
+### Parameters
+
+<ParamField path="appId" type="string" required>
+  Your application ID, available from the Bistri developer console.
+</ParamField>
+
+<ParamField path="appKey" type="string" required>
+  Your application key, available from the Bistri developer console.
+</ParamField>
+
+<ParamField path="userId" type="string">
+  A user identifier. If omitted, a random ID is assigned automatically.
+</ParamField>
+
+<ParamField path="userName" type="string">
+  The display name for the local user.
+</ParamField>
+
+<ParamField path="turnServers" type="array">
+  Alternative TURN servers for relayed connectivity. Each entry follows the [RTCIceServer](https://developer.mozilla.org/en-US/docs/Web/API/RTCIceServer) format with `urls`, `username`, and `credential`.
+
+  ```js
+  [
+    {
+      urls: [ "turn:turn.anyfirewall.com" ],
+      username: "webrtc",
+      credential: "webrtc"
+    }
+  ]
+  ```
+</ParamField>
+
+<ParamField path="stunServers" type="array">
+  Alternative STUN servers for NAT traversal. Each entry follows the [RTCIceServer](https://developer.mozilla.org/en-US/docs/Web/API/RTCIceServer) format with a `urls` array.
+
+  ```js
+  [
+    {
+      urls: [
+        "stun:stun.l.google.com:19302",
+        "stun1.l.google.com:19302"
+      ]
+    }
+  ]
+  ```
+</ParamField>
+
+<ParamField path="forceTURN" type="boolean" default="false">
+  When `true`, forces all media connections to be relayed through a TURN server.
+</ParamField>
+
+<ParamField path="autoCloseOnExit" type="boolean" default="true">
+  When `true`, automatically disconnects the client when the browser window is closed.
+</ParamField>
+
+<ParamField path="autoReconnect" type="boolean" default="false">
+  When `true`, automatically attempts to reconnect after an unexpected disconnection.
+</ParamField>
+
+<ParamField path="autoAcceptCall" type="boolean" default="true">
+  When `true`, incoming calls are accepted automatically. Set to `false` to handle calls manually via the `incomingCall` event.
+</ParamField>
+
+<ParamField path="debug" type="boolean" default="false">
+  When `true`, outputs debug logs to the browser console.
+</ParamField>
+
+<ParamField path="statsInterval" type="number" default="4">
+  Interval in seconds between connection statistics measurements. Set to `0` to disable stats collection.
+</ParamField>
+
+---
+
+## bc.set(options)
+
+Update configuration options after the library has been initialized.
+
+Accepts the same options as `bc.init()`. Only the keys you provide are updated.
+
+```js
+bc.set({
+  statsInterval: 2,
+  debug: true
+});
+```
+
+---
+
+## bc.version
+
+A read-only property that returns the current version string of the Bistri Conference JS library.
+
+```js
+bc.version // "3.5.21"
+```
+
+---
+
+## bc.isCompatible()
+
+Check whether the current browser supports the Bistri Conference JS library.
+
+```js
+console.log(bc.isCompatible());
+
+// true
+```
+
+### Returns
+
+<ResponseField name="result" type="boolean">
+  `true` if the browser is compatible, `false` otherwise.
+</ResponseField>
+
+---
+
+## bc.isScreenSharingCompatible()
+
+Check whether the current browser supports the screen-sharing feature.
+
+```js
+console.log(bc.isScreenSharingCompatible());
+
+// true
+```
+
+### Returns
+
+<ResponseField name="result" type="boolean">
+  `true` if screen sharing is supported in the current browser, `false` otherwise.
+</ResponseField>
+
+---
+
+## bc.getClient()
+
+Returns an object describing the current client's browser, CPU, device, rendering engine, and operating system.
+
+```js
+console.log(bc.getClient());
+
+// {
+//   browser: { name: "Chrome", version: "83.0.4103.106", major: "83" },
+//   cpu:     { architecture: undefined },
+//   device:  { vendor: undefined, model: undefined, type: undefined },
+//   engine:  { name: "Blink", version: "83.0.4103.106" },
+//   os:      { name: "Mac OS", version: "10.13.6" }
+// }
+```
+
+### Returns
+
+<ResponseField name="result" type="object">
+  An object with the following fields:
+
+  <Expandable title="properties">
+    <ResponseField name="browser" type="object">
+      Browser name, full version string, and major version number.
+    </ResponseField>
+    <ResponseField name="cpu" type="object">
+      CPU architecture, when available.
+    </ResponseField>
+    <ResponseField name="device" type="object">
+      Device vendor, model, and type, when available (populated on mobile and tablet devices).
+    </ResponseField>
+    <ResponseField name="engine" type="object">
+      Rendering engine name and version.
+    </ResponseField>
+    <ResponseField name="os" type="object">
+      Operating system name and version.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## bc.getMediaSources(callback)
+
+Enumerate all available audio and video input devices and pass the list to a callback.
+
+```js
+bc.getMediaSources(devices => {
+  console.log(devices);
+});
+
+// [
+//   { deviceId: "default", groupId: "81bc13...84f48", kind: "audioinput", label: "Internal Microphone" },
+//   { ... }
+// ]
+```
+
+### Parameters
+
+<ParamField path="callback" type="function" required>
+  A function that receives the list of available devices. The callback is invoked with an `InputDeviceInfo` array, where each entry contains:
+
+  - `deviceId` — unique device identifier
+  - `groupId` — identifier shared by devices of the same physical unit
+  - `kind` — device type: `audioinput`, `videoinput`, or `audiooutput`
+  - `label` — human-readable device name (may be empty without an active media stream)
+</ParamField>
+
+---
+
+## bc.onMediaSourcesUpdated(callback)
+
+Register a callback that fires whenever the list of available audio or video devices changes. This can occur when a device is plugged in or unplugged.
+
+```js
+bc.onMediaSourcesUpdated(() => {
+  bc.getMediaSources(devices => {
+    console.log(devices);
+  });
+});
+```
+
+### Parameters
+
+<ParamField path="callback" type="function" required>
+  A function called each time the device list changes. Use `bc.getMediaSources()` inside the callback to retrieve the updated list.
+</ParamField>
